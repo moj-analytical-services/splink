@@ -82,6 +82,7 @@ chart_comparisons_from_blocking_rules(
     splink_dataframe_or_dataframes=df_sdf,
     blocking_rules=blocking_rules_for_analysis,
     link_type="dedupe_only",
+    record_sample_proportion=1.0,
 )
 
 # %% [markdown]
@@ -124,6 +125,7 @@ chart_comparisons_from_blocking_rules(
     splink_dataframe_or_dataframes=df_sdf,
     blocking_rules=blocking_rules_for_analysis,
     link_type="dedupe_only",
+    record_sample_proportion=1.0,
 )
 
 # %% [markdown]
@@ -160,5 +162,6 @@ chart = chart_comparisons_from_blocking_rules(
     splink_dataframe_or_dataframes=df_sdf,
     blocking_rules=blocking_rules_for_analysis,
     link_type="dedupe_only",
+    record_sample_proportion=1.0,
 )
 chart
