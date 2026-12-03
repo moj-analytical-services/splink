@@ -93,7 +93,7 @@ class LinkerVisualisations:
         self._linker = linker
 
     def match_weights_chart(
-            self, show_zoom_instructions: bool = True
+        self, show_zoom_instructions: bool = True
     ) -> MatchWeightsChart:
         """Display a chart of the (partial) match weights of the linkage model
 
@@ -163,10 +163,10 @@ class LinkerVisualisations:
         return chart
 
     def parameter_estimate_comparisons_chart(
-            self,
-            include_m: bool = True,
-            include_u: bool = False,
-            show_zoom_instructions: bool = True,
+        self,
+        include_m: bool = True,
+        include_u: bool = False,
+        show_zoom_instructions: bool = True,
     ) -> ParameterEstimateComparisonsChart:
         """Show a chart that shows how parameter estimates have differed across
         the different estimation methods you have used.

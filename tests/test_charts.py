@@ -247,3 +247,31 @@ def test_save_offline_chart(tmp_path, test_helpers):
     linker = helper.linker_with_registration([data], settings)
     ch = linker.visualisations.match_weights_chart()
     ch.save_offline_chart(tmp_path / "test_chart.html")
+
+
+@pytest.mark.parametrize(
+    "chart_method",
+    ["match_weights_chart", "parameter_estimate_comparisons_chart"],
+)
+def test_zoom_instructions_subtitle(test_helpers, chart_method):
+    settings = {
+        "link_type": "dedupe_only",
+        "comparisons": [
+            cl.ExactMatch("gender"),
+            cl.LevenshteinAtThresholds("first_name", [1]),
+            cl.LevenshteinAtThresholds("surname", [1]),
+        ],
+    }
+    helper = test_helpers["duckdb"]
+    linker = helper.linker_with_registration([data], settings)
+    method = getattr(linker.visualisations, chart_method)
+
+    default_spec = method().chart_spec
+    hidden_spec = method(show_zoom_instructions=False).chart_spec
+
+    assert default_spec["title"]["subtitle"] == "Use mousewheel to zoom"
+    assert "subtitle" not in hidden_spec["title"]
+
+    # Hiding the subtitle must not change anything else in the spec
+    del default_spec["title"]["subtitle"]
+    assert default_spec == hidden_spec
