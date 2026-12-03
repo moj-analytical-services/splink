@@ -177,10 +177,12 @@ class LinkerVisualisations:
         estimates
 
         Args:
-            include_m (bool, optional): Show different estimates of m values. Defaults to True.
-            include_u (bool, optional): Show different estimates of u values. Defaults to False.
+            include_m (bool, optional): Show different estimates of m values. Defaults
+                to True.
+            include_u (bool, optional): Show different estimates of u values. Defaults
+                to False.
             show_zoom_instructions (bool, optional): Show the "Use mousewheel to
-            zoom" subtitle. Zooming still works if False. Defaults to True.
+                zoom" subtitle. Zooming still works if False. Defaults to True.
 
         Examples:
             ```py
