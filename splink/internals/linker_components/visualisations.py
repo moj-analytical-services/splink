@@ -92,8 +92,14 @@ class LinkerVisualisations:
     def __init__(self, linker: Linker):
         self._linker = linker
 
-    def match_weights_chart(self) -> MatchWeightsChart:
+    def match_weights_chart(
+        self, show_zoom_instructions: bool = True
+    ) -> MatchWeightsChart:
         """Display a chart of the (partial) match weights of the linkage model
+
+         Args:
+            show_zoom_instructions (bool, optional): Show the "Use mousewheel to
+                zoom" subtitle. Zooming still works if False. Defaults to True.
 
         Examples:
             ```py
@@ -103,7 +109,9 @@ class LinkerVisualisations:
         Returns:
             SplinkChart: A SplinkChart object
         """
-        return self._linker._settings_obj.match_weights_chart()
+        return self._linker._settings_obj.match_weights_chart(
+            show_zoom_instructions=show_zoom_instructions
+        )
 
     def m_u_parameters_chart(
         self,
@@ -155,7 +163,10 @@ class LinkerVisualisations:
         return chart
 
     def parameter_estimate_comparisons_chart(
-        self, include_m: bool = True, include_u: bool = False
+        self,
+        include_m: bool = True,
+        include_u: bool = False,
+        show_zoom_instructions: bool = True,
     ) -> ParameterEstimateComparisonsChart:
         """Show a chart that shows how parameter estimates have differed across
         the different estimation methods you have used.
@@ -170,6 +181,8 @@ class LinkerVisualisations:
                 to True.
             include_u (bool, optional): Show different estimates of u values. Defaults
                 to False.
+            show_zoom_instructions (bool, optional): Show the "Use mousewheel to
+                zoom" subtitle. Zooming still works if False. Defaults to True.
 
         Examples:
             ```py
@@ -197,7 +210,9 @@ class LinkerVisualisations:
             to_retain.append("u")
 
         records = [r for r in records if r["m_or_u"] in to_retain]
-        return ParameterEstimateComparisonsChart(records)
+        return ParameterEstimateComparisonsChart(
+            records, show_zoom_instructions=show_zoom_instructions
+        )
 
     def tf_adjustment_chart(
         self,
