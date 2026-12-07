@@ -3,11 +3,11 @@ name: CodeQL analysis
 on:
   pull_request:
     branches:
-      - master
+      - main
       - "**dev"
   push:
     branches:
-      - master
+      - main
 
 permissions: {}
 

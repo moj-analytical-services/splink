@@ -16,9 +16,9 @@ use Altair's advanced export formats.
 For a given chart, there is usually:
 
 - A template chart definition, such as
-  [`match_weights_waterfall.json`](https://github.com/moj-analytical-services/splink/blob/master/splink/internals/files/chart_defs/match_weights_waterfall.json).
+  [`match_weights_waterfall.json`](https://github.com/moj-analytical-services/splink/blob/main/splink/internals/files/chart_defs/match_weights_waterfall.json).
 - A function that prepares its dataset, such as
-  [`records_to_waterfall_data`](https://github.com/moj-analytical-services/splink/blob/master/splink/internals/waterfall_chart.py).
+  [`records_to_waterfall_data`](https://github.com/moj-analytical-services/splink/blob/main/splink/internals/waterfall_chart.py).
 - A `SplinkChart` subclass that adds its records and applies chart-specific
   changes to the specification.
 

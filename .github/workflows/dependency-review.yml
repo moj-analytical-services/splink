@@ -3,7 +3,7 @@ name: Dependency review
 on:
   pull_request:
     branches:
-      - master
+      - main
       - "**dev"
 
 permissions: {}

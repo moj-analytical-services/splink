@@ -39,9 +39,9 @@ body:
 
   - type: checkboxes
     attributes:
-      label: Have you tried this on the latest `master` branch?
+      label: Have you tried this on the latest `main` branch?
       description: |
-        * **Python**: `pip install git+https://github.com/moj-analytical-services/splink.git@master`
+        * **Python**: `pip install git+https://github.com/moj-analytical-services/splink.git@main`
 
       options:
         - label: I agree

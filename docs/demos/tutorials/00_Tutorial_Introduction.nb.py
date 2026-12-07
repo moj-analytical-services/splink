@@ -56,7 +56,7 @@
 #
 # Throughout the tutorial, we use the DuckDB backend, which is the [recommended option](../../topic_guides/splink_fundamentals/backends/backends.html?h=recommende#duckdb) for most users.
 #
-# You can find these tutorial notebooks in the `docs/demos/tutorials/` folder of the  [splink repo](https://github.com/moj-analytical-services/splink/tree/master/docs/demos/tutorials), or click the Colab links to run in your browser.
+# You can find these tutorial notebooks in the `docs/demos/tutorials/` folder of the  [splink repo](https://github.com/moj-analytical-services/splink/tree/main/docs/demos/tutorials), or click the Colab links to run in your browser.
 
 # %% [markdown]
 # ## End-to-end demos
