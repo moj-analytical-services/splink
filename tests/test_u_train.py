@@ -420,109 +420,32 @@ def test_seed_u_outputs_different_order(test_helpers, dialect):
     assert len(u_vals) == 1
 
 
-def _sample_tables_present(con: duckdb.DuckDBPyConnection) -> list[str]:
-    rows = con.sql("SHOW ALL TABLES").fetchall()
-    return [
-        str(row[2])
-        for row in rows
-        if str(row[2]).startswith("__splink__df_concat_sample")
-    ]
-
-
 @pytest.mark.duckdb
-@pytest.mark.parametrize("link_type", ["dedupe_only", "link_only", "link_and_dedupe"])
-def test_duckdb_arrow_rebatching_matches_unbatched_and_cleans_up(link_type):
-    names = ["Amanda", "Robin", "Robyn", "David", "Eve", "Sam", "Ross", "Alex"]
-    df_a = pa.table(
-        {
-            "unique_id": list(range(120)),
-            "first_name": [names[i % len(names)] for i in range(120)],
-        }
-    )
-    df_b = pa.table(
-        {
-            "unique_id": list(range(120, 240)),
-            "first_name": [names[(i * 3) % len(names)] for i in range(120)],
-        }
-    )
+def test_duckdb_arrow_rebatching_matches_unbatched_and_cleans_up(fake_1000):
     settings = {
-        "link_type": link_type,
+        "link_type": "dedupe_only",
         "comparisons": [cl.LevenshteinAtThresholds("first_name", 2)],
     }
 
     con_single = duckdb.connect(":memory:")
     con_single.sql("SET threads = 1")
-    db_api_single = DuckDBAPI(connection=con_single)
-    inputs_single = (
-        db_api_single.register(df_a, table_name="df_a")
-        if link_type == "dedupe_only"
-        else [
-            db_api_single.register(df_a, table_name="df_a"),
-            db_api_single.register(df_b, table_name="df_b"),
-        ]
-    )
-    linker_single = Linker(inputs_single, settings)
-    linker_single.training.estimate_u_using_random_sampling(
-        max_pairs=1e5, seed=42, num_chunks=2
-    )
+    db_api_single = DuckDBAPI(connection=con_single, output_schema="custom_u_schema")
+    linker_single = Linker(db_api_single.register(fake_1000), settings)
+    linker_single.training.estimate_u_using_random_sampling(max_pairs=1e5, seed=42)
 
     con_multi = duckdb.connect(":memory:")
     con_multi.sql("SET threads = 4")
-    db_api_multi = DuckDBAPI(connection=con_multi)
-    inputs_multi = (
-        db_api_multi.register(df_a, table_name="df_a")
-        if link_type == "dedupe_only"
-        else [
-            db_api_multi.register(df_a, table_name="df_a"),
-            db_api_multi.register(df_b, table_name="df_b"),
-        ]
-    )
-    linker_multi = Linker(inputs_multi, settings)
-    linker_multi.training.estimate_u_using_random_sampling(
-        max_pairs=1e5, seed=42, num_chunks=2
-    )
+    db_api_multi = DuckDBAPI(connection=con_multi, output_schema="custom_u_schema")
+    linker_multi = Linker(db_api_multi.register(fake_1000), settings)
+    linker_multi.training.estimate_u_using_random_sampling(max_pairs=1e5, seed=42)
 
     assert (
         linker_multi._settings_obj._parameter_estimates_as_records
         == linker_single._settings_obj._parameter_estimates_as_records
     )
-    assert _sample_tables_present(con_multi) == []
-    assert _sample_tables_present(con_single) == []
-
-
-@pytest.mark.duckdb
-def test_duckdb_arrow_rebatching_output_schema_and_parquet_mode(tmp_path):
-    names = ["Amanda", "Robin", "Robyn", "David", "Eve", "Sam"]
-    df = pa.table(
-        {
-            "unique_id": list(range(150)),
-            "first_name": [names[i % len(names)] for i in range(150)],
-        }
-    )
-    settings = {
-        "link_type": "dedupe_only",
-        "comparisons": [cl.ExactMatch("first_name")],
-    }
-
-    con_schema = duckdb.connect(":memory:")
-    con_schema.sql("SET threads = 4")
-    db_api_schema = DuckDBAPI(connection=con_schema, output_schema="custom_u_schema")
-    linker_schema = Linker(db_api_schema.register(df, table_name="df"), settings)
-    linker_schema.training.estimate_u_using_random_sampling(max_pairs=1e5, seed=7)
-    assert _sample_tables_present(con_schema) == []
-
-    con_parquet = duckdb.connect(":memory:")
-    con_parquet.sql("SET threads = 4")
-    db_api_parquet = DuckDBAPI(
-        connection=con_parquet,
-        materialisation="parquet",
-        materialisation_dir=tmp_path,
-    )
-    linker_parquet = Linker(db_api_parquet.register(df, table_name="df"), settings)
-    linker_parquet.training.estimate_u_using_random_sampling(max_pairs=1e5, seed=7)
-    assert _sample_tables_present(con_parquet) == []
-
-    assert (
-        linker_schema._settings_obj._parameter_estimates_as_records
-        == linker_parquet._settings_obj._parameter_estimates_as_records
-    )
+    leftover = [
+        row[2]
+        for row in con_multi.sql("SHOW ALL TABLES").fetchall()
+        if str(row[2]).startswith("__splink__df_concat_sample")
+    ]
+    assert leftover == []

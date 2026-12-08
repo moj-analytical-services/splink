@@ -29,6 +29,8 @@ from .expectation_maximisation import (
 
 # https://stackoverflow.com/questions/39740632/python-type-hinting-without-cyclic-imports
 if TYPE_CHECKING:
+    from duckdb import DuckDBPyConnection
+
     from splink.internals.comparison import Comparison
     from splink.internals.database_api import DatabaseAPISubClass
     from splink.internals.input_column import InputColumn
@@ -36,6 +38,20 @@ if TYPE_CHECKING:
     from splink.internals.splink_dataframe import SplinkDataFrame
 
 logger = logging.getLogger(__name__)
+
+
+def _duckdb_sample_has_collation(con: DuckDBPyConnection, table_name: str) -> bool:
+    # DuckDB's reported column types omit collations, but its table DDL retains them.
+    return bool(
+        con.sql(
+            r"""
+            SELECT 1 FROM duckdb_tables()
+            WHERE table_name = ? AND regexp_matches(sql, '(?i)\bcollate\b')
+            LIMIT 1
+            """,
+            params=[table_name],
+        ).fetchall()
+    )
 
 
 def _estimate_u_comparison_vector_sqls(
@@ -445,10 +461,13 @@ def estimate_u_values(
 
         con = db_api.duckdb_con
         threads = int(con.sql("SELECT current_setting('threads')").fetchall()[0][0])
-        if threads > 1 and 16 < sample_size < 122_880 * threads * 2:
-            sample_arrow = con.sql(
-                f"SELECT * FROM {df_sample.physical_name}"
-            ).to_arrow_table()
+        if (
+            threads > 1
+            and 16 < sample_size < 122_880 * threads * 2
+            and not _duckdb_sample_has_collation(con, df_sample.physical_name)
+        ):
+            native_sample = con.sql(f"SELECT * FROM {df_sample.physical_name}")
+            sample_arrow = native_sample.to_arrow_table()
             if sample_arrow.num_rows > 16:
                 batch_size = max(
                     16, min(2048, math.ceil(sample_arrow.num_rows / (threads * 4)))
@@ -456,14 +475,15 @@ def estimate_u_values(
                 batches = sample_arrow.combine_chunks().to_batches(
                     max_chunksize=batch_size
                 )
-                arrow_sample_name = f"__splink__df_concat_sample_{ascii_uid(8)}"
-                con.register(
-                    arrow_sample_name,
-                    pa.Table.from_batches(batches, schema=sample_arrow.schema),
+                batched_sample = pa.Table.from_batches(
+                    batches, schema=sample_arrow.schema
                 )
-                df_sample_for_join = db_api.table_to_splink_dataframe(
-                    "__splink__df_concat_sample", arrow_sample_name
-                )
+                if con.from_arrow(batched_sample).types == native_sample.types:
+                    arrow_sample_name = f"__splink__df_concat_sample_{ascii_uid(8)}"
+                    con.register(arrow_sample_name, batched_sample)
+                    df_sample_for_join = db_api.table_to_splink_dataframe(
+                        "__splink__df_concat_sample", arrow_sample_name
+                    )
 
     input_tablename_sample_l = "__splink__df_concat_sample"
     input_tablename_sample_r = "__splink__df_concat_sample"
