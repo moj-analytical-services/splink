@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import time
 from copy import deepcopy
 from functools import partial
@@ -28,6 +29,8 @@ from .expectation_maximisation import (
 
 # https://stackoverflow.com/questions/39740632/python-type-hinting-without-cyclic-imports
 if TYPE_CHECKING:
+    from duckdb import DuckDBPyConnection
+
     from splink.internals.comparison import Comparison
     from splink.internals.database_api import DatabaseAPISubClass
     from splink.internals.input_column import InputColumn
@@ -35,6 +38,20 @@ if TYPE_CHECKING:
     from splink.internals.splink_dataframe import SplinkDataFrame
 
 logger = logging.getLogger(__name__)
+
+
+def _duckdb_sample_has_collation(con: DuckDBPyConnection, table_name: str) -> bool:
+    # DuckDB's reported column types omit collations, but its table DDL retains them.
+    return bool(
+        con.sql(
+            r"""
+            SELECT 1 FROM duckdb_tables()
+            WHERE table_name = ? AND regexp_matches(sql, '(?i)\bcollate\b')
+            LIMIT 1
+            """,
+            params=[table_name],
+        ).fetchall()
+    )
 
 
 def _estimate_u_comparison_vector_sqls(
@@ -435,6 +452,39 @@ def estimate_u_values(
     pipeline.enqueue_sql(sql, "__splink__df_concat_sample")
     df_sample = db_api.sql_pipeline_to_splink_dataframe(pipeline)
 
+    # Re-batch small DuckDB samples into Arrow RecordBatches so DuckDB
+    # parallelises the self-join and downstream comparisons across threads.
+    df_sample_for_join = df_sample
+    arrow_sample_name: str | None = None
+    if db_api.sql_dialect.sql_dialect_str == "duckdb":
+        import pyarrow as pa
+
+        con = db_api.duckdb_con
+        threads = int(con.sql("SELECT current_setting('threads')").fetchall()[0][0])
+        if (
+            threads > 1
+            and 16 < sample_size < 122_880 * threads * 2
+            and not _duckdb_sample_has_collation(con, df_sample.physical_name)
+        ):
+            native_sample = con.sql(f"SELECT * FROM {df_sample.physical_name}")
+            sample_arrow = native_sample.to_arrow_table()
+            if sample_arrow.num_rows > 16:
+                batch_size = max(
+                    16, min(2048, math.ceil(sample_arrow.num_rows / (threads * 4)))
+                )
+                batches = sample_arrow.combine_chunks().to_batches(
+                    max_chunksize=batch_size
+                )
+                batched_sample = pa.Table.from_batches(
+                    batches, schema=sample_arrow.schema
+                )
+                if con.from_arrow(batched_sample).types == native_sample.types:
+                    arrow_sample_name = f"__splink__df_concat_sample_{ascii_uid(8)}"
+                    con.register(arrow_sample_name, batched_sample)
+                    df_sample_for_join = db_api.table_to_splink_dataframe(
+                        "__splink__df_concat_sample", arrow_sample_name
+                    )
+
     input_tablename_sample_l = "__splink__df_concat_sample"
     input_tablename_sample_r = "__splink__df_concat_sample"
 
@@ -489,7 +539,7 @@ def estimate_u_values(
         run_chunk = partial(
             _accumulate_u_counts_from_chunk_and_check_min_count,
             db_api=db_api,
-            df_sample=df_sample,
+            df_sample=df_sample_for_join,
             split_sqls=split_sqls,
             input_tablename_sample_l=input_tablename_sample_l,
             input_tablename_sample_r=input_tablename_sample_r,
@@ -568,6 +618,8 @@ def estimate_u_values(
                 "estimate u by random sampling",
             )
 
+    if arrow_sample_name is not None:
+        db_api.duckdb_con.unregister(arrow_sample_name)
     df_sample.drop_table_from_database_and_remove_from_cache()
 
     logger.info("\nEstimated u probabilities using random sampling")
