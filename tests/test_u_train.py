@@ -5,7 +5,12 @@ import pyarrow as pa
 import pytest
 
 import splink.internals.comparison_library as cl
-from splink.internals.estimate_u import _proportion_sample_size_link_only
+from splink.internals.duckdb.database_api import DuckDBAPI
+from splink.internals.estimate_u import (
+    _proportion_sample_size_link_only,
+    _rebatch_sample_for_duckdb_parallelism,
+)
+from splink.internals.linker import Linker
 from splink.internals.pipeline import CTEPipeline
 from tests.decorator import mark_with_dialects_excluding
 
@@ -416,3 +421,204 @@ def test_seed_u_outputs_different_order(test_helpers, dialect):
     # should have got the same u-value each time, as we supply a seed
     # input data is same, just shuffled - should get ordered when we sample
     assert len(u_vals) == 1
+
+
+def _sample_tables_present(con: duckdb.DuckDBPyConnection) -> list[str]:
+    rows = con.sql("SHOW ALL TABLES").fetchall()
+    return [
+        str(row[2])
+        for row in rows
+        if str(row[2]).startswith("__splink__df_concat_sample")
+    ]
+
+
+@pytest.mark.duckdb
+@pytest.mark.parametrize("link_type", ["dedupe_only", "link_only", "link_and_dedupe"])
+def test_duckdb_arrow_rebatching_matches_unbatched_and_cleans_up(link_type):
+    names = ["Amanda", "Robin", "Robyn", "David", "Eve", "Sam", "Ross", "Alex"]
+    df_a = pa.table(
+        {
+            "unique_id": list(range(120)),
+            "first_name": [names[i % len(names)] for i in range(120)],
+        }
+    )
+    df_b = pa.table(
+        {
+            "unique_id": list(range(120, 240)),
+            "first_name": [names[(i * 3) % len(names)] for i in range(120)],
+        }
+    )
+    settings = {
+        "link_type": link_type,
+        "comparisons": [cl.LevenshteinAtThresholds("first_name", 2)],
+    }
+
+    con_single = duckdb.connect(":memory:")
+    con_single.sql("SET threads = 1")
+    db_api_single = DuckDBAPI(connection=con_single)
+    inputs_single = (
+        db_api_single.register(df_a, table_name="df_a")
+        if link_type == "dedupe_only"
+        else [
+            db_api_single.register(df_a, table_name="df_a"),
+            db_api_single.register(df_b, table_name="df_b"),
+        ]
+    )
+    linker_single = Linker(inputs_single, settings)
+    linker_single.training.estimate_u_using_random_sampling(
+        max_pairs=1e5, seed=42, num_chunks=2
+    )
+
+    con_multi = duckdb.connect(":memory:")
+    con_multi.sql("SET threads = 4")
+    db_api_multi = DuckDBAPI(connection=con_multi)
+    inputs_multi = (
+        db_api_multi.register(df_a, table_name="df_a")
+        if link_type == "dedupe_only"
+        else [
+            db_api_multi.register(df_a, table_name="df_a"),
+            db_api_multi.register(df_b, table_name="df_b"),
+        ]
+    )
+    linker_multi = Linker(inputs_multi, settings)
+    linker_multi.training.estimate_u_using_random_sampling(
+        max_pairs=1e5, seed=42, num_chunks=2
+    )
+
+    assert (
+        linker_multi._settings_obj._parameter_estimates_as_records
+        == linker_single._settings_obj._parameter_estimates_as_records
+    )
+    assert _sample_tables_present(con_multi) == []
+    assert _sample_tables_present(con_single) == []
+
+
+@pytest.mark.duckdb
+def test_duckdb_arrow_rebatching_output_schema_and_parquet_mode(tmp_path):
+    names = ["Amanda", "Robin", "Robyn", "David", "Eve", "Sam"]
+    df = pa.table(
+        {
+            "unique_id": list(range(150)),
+            "first_name": [names[i % len(names)] for i in range(150)],
+        }
+    )
+    settings = {
+        "link_type": "dedupe_only",
+        "comparisons": [cl.ExactMatch("first_name")],
+    }
+
+    con_schema = duckdb.connect(":memory:")
+    con_schema.sql("SET threads = 4")
+    db_api_schema = DuckDBAPI(connection=con_schema, output_schema="custom_u_schema")
+    linker_schema = Linker(db_api_schema.register(df, table_name="df"), settings)
+    linker_schema.training.estimate_u_using_random_sampling(max_pairs=1e5, seed=7)
+    assert _sample_tables_present(con_schema) == []
+
+    con_parquet = duckdb.connect(":memory:")
+    con_parquet.sql("SET threads = 4")
+    db_api_parquet = DuckDBAPI(
+        connection=con_parquet,
+        materialisation="parquet",
+        materialisation_dir=tmp_path,
+    )
+    linker_parquet = Linker(db_api_parquet.register(df, table_name="df"), settings)
+    linker_parquet.training.estimate_u_using_random_sampling(max_pairs=1e5, seed=7)
+    assert _sample_tables_present(con_parquet) == []
+
+    assert (
+        linker_schema._settings_obj._parameter_estimates_as_records
+        == linker_parquet._settings_obj._parameter_estimates_as_records
+    )
+
+
+@pytest.mark.duckdb
+def test_duckdb_arrow_rebatching_helper_and_bit_fallback():
+    con = duckdb.connect(":memory:")
+    con.sql("SET threads = 4")
+    db_api = DuckDBAPI(connection=con)
+
+    # Normal multi-row table should be re-batched into a registered Arrow view.
+    con.sql(
+        "CREATE TABLE __splink__df_concat_sample_test AS "
+        "SELECT i AS unique_id, 'name_' || (i % 5) AS first_name FROM range(200) t(i)"
+    )
+    df_sample = db_api.table_to_splink_dataframe(
+        "__splink__df_concat_sample", "__splink__df_concat_sample_test"
+    )
+    df_sample.created_by_splink = True
+
+    rebatched_df, arrow_name = _rebatch_sample_for_duckdb_parallelism(db_api, df_sample)
+    assert arrow_name is not None
+    assert arrow_name.startswith("__splink__df_concat_sample_")
+    assert rebatched_df.templated_name == "__splink__df_concat_sample"
+    assert rebatched_df.physical_name == arrow_name
+    assert con.sql(f"SELECT count(*) FROM {arrow_name}").fetchall()[0][0] == 200
+    con.unregister(arrow_name)
+    assert arrow_name not in _sample_tables_present(con)
+
+    # Single-threaded connection skips re-batching.
+    con.sql("SET threads = 1")
+    unchanged_df, unchanged_name = _rebatch_sample_for_duckdb_parallelism(
+        db_api, df_sample
+    )
+    assert unchanged_df is df_sample
+    assert unchanged_name is None
+
+    # Tiny sample (<= 16 rows) skips re-batching.
+    con.sql("SET threads = 4")
+    con.sql(
+        "CREATE TABLE __splink__df_concat_sample_tiny AS "
+        "SELECT i AS unique_id FROM range(10) t(i)"
+    )
+    df_tiny = db_api.table_to_splink_dataframe(
+        "__splink__df_concat_sample", "__splink__df_concat_sample_tiny"
+    )
+    tiny_df, tiny_name = _rebatch_sample_for_duckdb_parallelism(db_api, df_tiny)
+    assert tiny_df is df_tiny
+    assert tiny_name is None
+
+    # BIT columns skip Arrow re-batching so values are not altered by Arrow round-trip.
+    con.sql(
+        "CREATE TABLE bit_input AS "
+        "SELECT i AS unique_id, "
+        "CASE WHEN i % 2 = 0 THEN '0101'::BIT ELSE '1010'::BIT END AS flags "
+        "FROM range(60) t(i)"
+    )
+    df_bit = db_api.table_to_splink_dataframe("__splink__df_concat_sample", "bit_input")
+    bit_df, bit_name = _rebatch_sample_for_duckdb_parallelism(db_api, df_bit)
+    assert bit_df is df_bit
+    assert bit_name is None
+
+    settings = {
+        "link_type": "dedupe_only",
+        "comparisons": [
+            {
+                "output_column_name": "flags",
+                "comparison_levels": [
+                    {
+                        "sql_condition": "flags_l IS NULL OR flags_r IS NULL",
+                        "label_for_charts": "Null",
+                        "is_null_level": True,
+                    },
+                    {
+                        "sql_condition": "bit_count(xor(flags_l, flags_r)) = 0",
+                        "label_for_charts": "Exact bit match",
+                    },
+                    {
+                        "sql_condition": "ELSE",
+                        "label_for_charts": "All other comparisons",
+                    },
+                ],
+            }
+        ],
+    }
+    bit_sdf = db_api.table_to_splink_dataframe("bit_input", "bit_input")
+    linker = Linker(bit_sdf, settings)
+    linker.training.estimate_u_using_random_sampling(
+        max_pairs=1e5, seed=1, num_chunks=1
+    )
+    cl_exact = linker._settings_obj.comparisons[
+        0
+    ]._get_comparison_level_by_comparison_vector_value(1)
+    # 30 records of each bit pattern out of 60 -> 2 * C(30, 2) / C(60, 2) = 29 / 59
+    assert cl_exact.u_probability == pytest.approx(29 / 59)

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import logging
+import math
+import re
 import time
 from copy import deepcopy
 from functools import partial
@@ -35,6 +37,86 @@ if TYPE_CHECKING:
     from splink.internals.splink_dataframe import SplinkDataFrame
 
 logger = logging.getLogger(__name__)
+
+_DUCKDB_ROW_GROUP_SIZE = 122_880
+_DUCKDB_MIN_ARROW_BATCH_SIZE = 16
+_DUCKDB_MAX_ARROW_BATCH_SIZE = 2048
+_DUCKDB_TARGET_BATCHES_PER_THREAD = 4
+_UNSAFE_ARROW_ROUNDTRIP_TYPE_RE = re.compile(r"\bBIT\b", re.IGNORECASE)
+
+
+def _rebatch_sample_for_duckdb_parallelism(
+    db_api: "DatabaseAPISubClass",
+    df_sample: "SplinkDataFrame",
+) -> tuple["SplinkDataFrame", str | None]:
+    """Re-register a DuckDB sample as multiple Arrow RecordBatches for parallelism.
+
+    DuckDB's default row group size is 122,880 rows, so u-estimation's sampled
+    table usually fits in a single row group. When self-joined inside an inlined
+    CTE, DuckDB schedules the scan and downstream comparison expressions on a
+    single thread even when millions of pairs are evaluated. Re-registering the
+    sample as smaller Arrow batches lets DuckDB parallelise across threads
+    without materialising the pairs.
+    """
+    if db_api.sql_dialect.sql_dialect_str != "duckdb":
+        return df_sample, None
+
+    try:
+        import pyarrow as pa
+    except ModuleNotFoundError:
+        return df_sample, None
+
+    con = db_api.duckdb_con
+    threads = int(con.sql("SELECT current_setting('threads')").fetchall()[0][0])
+    if threads <= 1:
+        return df_sample, None
+
+    # Guard against DuckDB types whose Arrow round-trip alters values (e.g. BIT).
+    col_types = [
+        str(row[1]) for row in con.sql(f"DESCRIBE {df_sample.physical_name}").fetchall()
+    ]
+    if any(_UNSAFE_ARROW_ROUNDTRIP_TYPE_RE.search(t) for t in col_types):
+        return df_sample, None
+
+    n_rows = int(
+        con.sql(f"SELECT count(*) FROM {df_sample.physical_name}").fetchall()[0][0]
+    )
+    if (
+        n_rows <= _DUCKDB_MIN_ARROW_BATCH_SIZE
+        or n_rows >= _DUCKDB_ROW_GROUP_SIZE * threads * 2
+    ):
+        return df_sample, None
+
+    batch_size = max(
+        _DUCKDB_MIN_ARROW_BATCH_SIZE,
+        min(
+            _DUCKDB_MAX_ARROW_BATCH_SIZE,
+            math.ceil(n_rows / (threads * _DUCKDB_TARGET_BATCHES_PER_THREAD)),
+        ),
+    )
+    if batch_size >= n_rows:
+        return df_sample, None
+
+    try:
+        sample_arrow = con.sql(
+            f"SELECT * FROM {df_sample.physical_name}"
+        ).to_arrow_table()
+        batches = sample_arrow.combine_chunks().to_batches(max_chunksize=batch_size)
+        batched_sample = pa.Table.from_batches(batches, schema=sample_arrow.schema)
+    except Exception:
+        logger.debug(
+            "Skipping Arrow re-batching of u-estimation sample due to conversion error",
+            exc_info=True,
+        )
+        return df_sample, None
+
+    arrow_name = f"__splink__df_concat_sample_{ascii_uid(8)}"
+    con.register(arrow_name, batched_sample)
+    arrow_df = db_api.table_to_splink_dataframe(
+        "__splink__df_concat_sample", arrow_name
+    )
+    arrow_df.created_by_splink = True
+    return arrow_df, arrow_name
 
 
 def _estimate_u_comparison_vector_sqls(
@@ -435,139 +517,151 @@ def estimate_u_values(
     pipeline.enqueue_sql(sql, "__splink__df_concat_sample")
     df_sample = db_api.sql_pipeline_to_splink_dataframe(pipeline)
 
-    input_tablename_sample_l = "__splink__df_concat_sample"
-    input_tablename_sample_r = "__splink__df_concat_sample"
-
-    split_sqls: list[dict[str, str]] = []
-
-    if (
-        len(linker._input_tables_dict) == 2
-        and linker._settings_obj._link_type == "link_only"
-    ):
-        split_sqls = split_df_concat_with_tf_into_two_tables_sqls(
-            "__splink__df_concat",
-            linker._settings_obj.column_info_settings.source_dataset_column_name,
-            sample_switch=True,
-        )
-        input_tablename_sample_l = "__splink__df_concat_sample_left"
-        input_tablename_sample_r = "__splink__df_concat_sample_right"
-
-    # Chunk pairs across both sides of the record sample, rather than slicing RHS.
-    rhs_num_chunks = num_chunks
-
-    uid_columns = settings_obj.column_info_settings.unique_id_input_columns
-
-    common_blocking_cols: list[str] = []
-    for uid_column in uid_columns:
-        common_blocking_cols.extend(uid_column.l_r_names_as_l_r)
-
-    for i, comparison in enumerate(settings_obj.comparisons):
-        logger.info(
-            f"\nEstimating u for: {comparison.output_column_name} "
-            f"(Comparison {i + 1} of {len(settings_obj.comparisons)})"
-        )
-        original_comparison = original_settings_obj.comparisons[i]
-
-        counts_accumulator = _MUCountsAccumulator(comparison)
-
-        # Blocking needs UIDs + comparison-specific columns
-        blocking_cols = (
-            common_blocking_cols + comparison._columns_to_select_for_blocking()
+    arrow_sample_name: str | None = None
+    try:
+        df_sample_for_join, arrow_sample_name = _rebatch_sample_for_duckdb_parallelism(
+            db_api, df_sample
         )
 
-        # Comparison vector needs UIDs + comparison output + match_key
-        cv_cols = Settings.columns_to_select_for_comparison_vector_values(
-            unique_id_input_columns=uid_columns,
-            comparisons=[comparison],
-            retain_matching_columns=False,
-            additional_columns_to_retain=[],
-        )
+        input_tablename_sample_l = "__splink__df_concat_sample"
+        input_tablename_sample_r = "__splink__df_concat_sample"
 
-        use_probe = rhs_num_chunks > 1 and min_count_per_level is not None
+        split_sqls: list[dict[str, str]] = []
 
-        # Bind invariant args once to avoid repetition
-        run_chunk = partial(
-            _accumulate_u_counts_from_chunk_and_check_min_count,
-            db_api=db_api,
-            df_sample=df_sample,
-            split_sqls=split_sqls,
-            input_tablename_sample_l=input_tablename_sample_l,
-            input_tablename_sample_r=input_tablename_sample_r,
-            link_type=linker._settings_obj._link_type,
-            source_dataset_input_column=settings_obj.column_info_settings.source_dataset_input_column,
-            unique_id_input_column=settings_obj.column_info_settings.unique_id_input_column,
-            comparison=comparison,
-            blocking_cols=blocking_cols,
-            cv_cols=cv_cols,
-            min_count_per_level=min_count_per_level,
-        )
+        if (
+            len(linker._input_tables_dict) == 2
+            and linker._settings_obj._link_type == "link_only"
+        ):
+            split_sqls = split_df_concat_with_tf_into_two_tables_sqls(
+                "__splink__df_concat",
+                linker._settings_obj.column_info_settings.source_dataset_column_name,
+                sample_switch=True,
+            )
+            input_tablename_sample_l = "__splink__df_concat_sample_left"
+            input_tablename_sample_r = "__splink__df_concat_sample_right"
 
-        min_count_condition_met = False
-        if use_probe:
-            probe_multiplier = 10
-            probe_rhs_num_chunks = rhs_num_chunks * probe_multiplier
-            min_count_condition_met = run_chunk(
-                rhs_chunk_num=1,
-                rhs_num_chunks=probe_rhs_num_chunks,
-                counts_accumulator=counts_accumulator,
-                probe_percent_of_max_pairs=100.0 / (rhs_num_chunks * probe_multiplier),
+        # Chunk pairs across both sides of the record sample, rather than slicing RHS.
+        rhs_num_chunks = num_chunks
+
+        uid_columns = settings_obj.column_info_settings.unique_id_input_columns
+
+        common_blocking_cols: list[str] = []
+        for uid_column in uid_columns:
+            common_blocking_cols.extend(uid_column.l_r_names_as_l_r)
+
+        for i, comparison in enumerate(settings_obj.comparisons):
+            logger.info(
+                f"\nEstimating u for: {comparison.output_column_name} "
+                f"(Comparison {i + 1} of {len(settings_obj.comparisons)})"
+            )
+            original_comparison = original_settings_obj.comparisons[i]
+
+            counts_accumulator = _MUCountsAccumulator(comparison)
+
+            # Blocking needs UIDs + comparison-specific columns
+            blocking_cols = (
+                common_blocking_cols + comparison._columns_to_select_for_blocking()
             )
 
-        if not min_count_condition_met:
+            # Comparison vector needs UIDs + comparison output + match_key
+            cv_cols = Settings.columns_to_select_for_comparison_vector_values(
+                unique_id_input_columns=uid_columns,
+                comparisons=[comparison],
+                retain_matching_columns=False,
+                additional_columns_to_retain=[],
+            )
+
+            use_probe = rhs_num_chunks > 1 and min_count_per_level is not None
+
+            # Bind invariant args once to avoid repetition
+            run_chunk = partial(
+                _accumulate_u_counts_from_chunk_and_check_min_count,
+                db_api=db_api,
+                df_sample=df_sample_for_join,
+                split_sqls=split_sqls,
+                input_tablename_sample_l=input_tablename_sample_l,
+                input_tablename_sample_r=input_tablename_sample_r,
+                link_type=linker._settings_obj._link_type,
+                source_dataset_input_column=settings_obj.column_info_settings.source_dataset_input_column,
+                unique_id_input_column=settings_obj.column_info_settings.unique_id_input_column,
+                comparison=comparison,
+                blocking_cols=blocking_cols,
+                cv_cols=cv_cols,
+                min_count_per_level=min_count_per_level,
+            )
+
+            min_count_condition_met = False
             if use_probe:
-                logger.info(
-                    "  Probe did not converge; restarting with normal chunking\n"
-                )
-                counts_accumulator = _MUCountsAccumulator(comparison)
-
-            for rhs_chunk_num in range(1, rhs_num_chunks + 1):
+                probe_multiplier = 10
+                probe_rhs_num_chunks = rhs_num_chunks * probe_multiplier
                 min_count_condition_met = run_chunk(
-                    rhs_chunk_num=rhs_chunk_num,
-                    rhs_num_chunks=rhs_num_chunks,
+                    rhs_chunk_num=1,
+                    rhs_num_chunks=probe_rhs_num_chunks,
                     counts_accumulator=counts_accumulator,
+                    probe_percent_of_max_pairs=100.0
+                    / (rhs_num_chunks * probe_multiplier),
                 )
-                if min_count_condition_met and (min_count_per_level is not None):
-                    break
 
-        aggregated_counts_df = counts_accumulator.to_record_list()
-        aggregated_counts_sdf = db_api.register(
-            aggregated_counts_df,
-            table_name=f"__splink__aggregated_m_u_counts_{ascii_uid(8)}",
-        )
+            if not min_count_condition_met:
+                if use_probe:
+                    logger.info(
+                        "  Probe did not converge; restarting with normal chunking\n"
+                    )
+                    counts_accumulator = _MUCountsAccumulator(comparison)
 
-        # Convert aggregated counts to proportions (u probabilities)
-        param_records = compute_proportions_for_new_parameters(aggregated_counts_sdf)
-        aggregated_counts_sdf.drop_table_from_database_and_remove_from_cache(
-            force_non_splink_table=True
-        )
+                for rhs_chunk_num in range(1, rhs_num_chunks + 1):
+                    min_count_condition_met = run_chunk(
+                        rhs_chunk_num=rhs_chunk_num,
+                        rhs_num_chunks=rhs_num_chunks,
+                        counts_accumulator=counts_accumulator,
+                    )
+                    if min_count_condition_met and (min_count_per_level is not None):
+                        break
 
-        # Handling of unobserved levels is consistent with splink 4
-        # 'LEVEL_NOT_OBSERVED_TEXT' behaviour whilst enabling the 'break early' check
-        # - We explicitly include every level (via enumeration) so that convergence
-        #   checks can treat missing GROUP BY rows as 0 counts.
-        # - But for the final trained u values, a level with u_count == 0 should be
-        #   treated as "not observed" (not as u_probability = 0.0).
-        u_count_by_cvv = {
-            int(row["comparison_vector_value"]): float(row["u_count"])
-            for row in aggregated_counts_df
-        }
-        for r in param_records:
-            cvv = int(r["comparison_vector_value"])
-            if u_count_by_cvv.get(cvv, 0.0) == 0.0:
-                r["u_probability"] = LEVEL_NOT_OBSERVED_TEXT
-
-        m_u_records = param_records
-        m_u_records_lookup = m_u_records_to_lookup_dict(m_u_records)
-
-        # Apply estimated u values to the original settings object
-        for cl in original_comparison._comparison_levels_excluding_null:
-            append_u_probability_to_comparison_level_trained_probabilities(
-                cl,
-                m_u_records_lookup,
-                original_comparison.output_column_name,
-                "estimate u by random sampling",
+            aggregated_counts_df = counts_accumulator.to_record_list()
+            aggregated_counts_sdf = db_api.register(
+                aggregated_counts_df,
+                table_name=f"__splink__aggregated_m_u_counts_{ascii_uid(8)}",
             )
 
-    df_sample.drop_table_from_database_and_remove_from_cache()
+            # Convert aggregated counts to proportions (u probabilities)
+            param_records = compute_proportions_for_new_parameters(
+                aggregated_counts_sdf
+            )
+            aggregated_counts_sdf.drop_table_from_database_and_remove_from_cache(
+                force_non_splink_table=True
+            )
+
+            # Handling of unobserved levels is consistent with splink 4
+            # 'LEVEL_NOT_OBSERVED_TEXT' behaviour whilst enabling the
+            # 'break early' check
+            # - We explicitly include every level (via enumeration) so that convergence
+            #   checks can treat missing GROUP BY rows as 0 counts.
+            # - But for the final trained u values, a level with u_count == 0 should be
+            #   treated as "not observed" (not as u_probability = 0.0).
+            u_count_by_cvv = {
+                int(row["comparison_vector_value"]): float(row["u_count"])
+                for row in aggregated_counts_df
+            }
+            for r in param_records:
+                cvv = int(r["comparison_vector_value"])
+                if u_count_by_cvv.get(cvv, 0.0) == 0.0:
+                    r["u_probability"] = LEVEL_NOT_OBSERVED_TEXT
+
+            m_u_records = param_records
+            m_u_records_lookup = m_u_records_to_lookup_dict(m_u_records)
+
+            # Apply estimated u values to the original settings object
+            for cl in original_comparison._comparison_levels_excluding_null:
+                append_u_probability_to_comparison_level_trained_probabilities(
+                    cl,
+                    m_u_records_lookup,
+                    original_comparison.output_column_name,
+                    "estimate u by random sampling",
+                )
+    finally:
+        if arrow_sample_name is not None:
+            db_api.duckdb_con.unregister(arrow_sample_name)
+        df_sample.drop_table_from_database_and_remove_from_cache()
 
     logger.info("\nEstimated u probabilities using random sampling")
