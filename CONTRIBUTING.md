@@ -24,7 +24,7 @@ If you need to make a larger change to the docs, this workflow might not be the 
 of your changes before submitting them.
 To do this, you will need to create a [fork](https://docs.github.com/en/get-started/quickstart/fork-a-repo) of the Splink repo,
 then clone your fork to your computer.
-Then, you can edit the documentation in the [docs folder](https://github.com/moj-analytical-services/splink/tree/master/docs)
+Then, you can edit the documentation in the [docs folder](https://github.com/moj-analytical-services/splink/tree/main/docs)
 (and API documentation, which can be found as docstrings in the code itself) locally.
 To see what the docs will look like with your changes, you can
 [build the docs site locally](https://moj-analytical-services.github.io/splink/dev_guides/changing_splink/build_docs_locally.html).

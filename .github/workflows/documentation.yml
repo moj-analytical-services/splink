@@ -4,11 +4,11 @@ on:
   push:
     branches:
       - 'splink4_maintenance'
-      - 'master'
+      - 'main'
   pull_request:
     branches:
       - 'splink4_maintenance'
-      - 'master'
+      - 'main'
     paths:
       # files that affect the docs build:
       - .github/workflows/documentation.yml
@@ -77,7 +77,7 @@ jobs:
           path: site
 
   publish-notebooks:
-    if: github.repository == 'moj-analytical-services/splink' && github.event_name == 'push' && github.ref == 'refs/heads/master'
+    if: github.repository == 'moj-analytical-services/splink' && github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -111,7 +111,7 @@ jobs:
           git push --force origin HEAD:refs/heads/ipynbs
 
   deploy:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: build
     name: Deploy Documentation to GitHub Pages
     runs-on: ubuntu-latest
