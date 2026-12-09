@@ -90,6 +90,19 @@ def _estimate_u_comparison_vector_sqls(
     {where_condition}
     """
 
+    if db_api.sql_dialect.sql_dialect_str == "duckdb":
+        # The sample is smaller than a DuckDB row group. If this join is
+        # inlined, expensive comparison functions inherit its serial scan.
+        # Materialise each chunk of pairs so those functions can scan the
+        # much larger result in parallel, while preserving chunking and
+        # early stopping.
+        blocked_sql = f"""
+        WITH __splink__u_pairs AS MATERIALIZED (
+            {blocked_sql}
+        )
+        SELECT * FROM __splink__u_pairs
+        """
+
     cv_cols_expr = ",\n".join(indent_sql(col) for col in cv_cols)
     cv_sql = f"""
     select

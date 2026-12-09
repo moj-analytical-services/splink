@@ -416,3 +416,35 @@ def test_seed_u_outputs_different_order(test_helpers, dialect):
     # should have got the same u-value each time, as we supply a seed
     # input data is same, just shuffled - should get ordered when we sample
     assert len(u_vals) == 1
+
+
+@mark_with_dialects_excluding()
+def test_u_train_materializes_blocked_pairs_only_in_duckdb(test_helpers, dialect):
+    from splink.internals.estimate_u import _estimate_u_comparison_vector_sqls
+    from splink.internals.input_column import InputColumn
+
+    helper = test_helpers[dialect]
+    data = [{"unique_id": i, "name": f"Name{i}"} for i in range(10)]
+    settings = {
+        "link_type": "dedupe_only",
+        "comparisons": [cl.ExactMatch("name")],
+    }
+    linker = helper.linker_with_registration([data], settings)
+
+    sqls = _estimate_u_comparison_vector_sqls(
+        db_api=linker._db_api,
+        input_tablename_l="__splink__df_l",
+        input_tablename_r="__splink__df_r",
+        link_type="dedupe_only",
+        source_dataset_input_column=None,
+        unique_id_input_column=InputColumn("unique_id", sqlglot_dialect_str=dialect),
+        blocking_cols=["l.name as name_l", "r.name as name_r"],
+        cv_cols=["case when name_l = name_r then 1 else 0 end as gamma_name"],
+        rhs_chunk_num=1,
+        rhs_num_chunks=2,
+    )
+    blocked_sql = sqls[0]["sql"]
+    if dialect == "duckdb":
+        assert "AS MATERIALIZED (" in blocked_sql
+    else:
+        assert "AS MATERIALIZED (" not in blocked_sql
