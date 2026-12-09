@@ -13,7 +13,11 @@
         },
         "y": {
           "type": "quantitative",
-          "axis": {"format": "%", "title": "Percentage of unlinkable records"},
+          "axis": {
+            "format": "%",
+            "title": "Percentage of unlinkable records"
+          },
+          "scale": {"domain": [0, 1]},
           "field": "cum_prop"
         }
       }
@@ -38,7 +42,11 @@
         },
         "y": {
           "type": "quantitative",
-          "axis": {"format": "%", "title": "Percentage of unlinkable records"},
+          "axis": {
+            "format": "%",
+            "title": "Percentage of unlinkable records",
+            "scale": {"domain": [0, 1]}
+          },
           "field": "cum_prop"
         },
         "tooltip": [
