@@ -8,12 +8,16 @@
       "encoding": {
         "x": {
           "type": "quantitative",
-          "axis": {"format": "+", "title": "Threshold match weight"},
+          "axis": {"format": "+f", "title": "Threshold match weight"},
           "field": "match_weight"
         },
         "y": {
           "type": "quantitative",
-          "axis": {"format": "%", "title": "Percentage of unlinkable records"},
+          "axis": {
+            "format": "%",
+            "title": "Percentage of unlinkable records"
+          },
+          "scale": {"domain": [0, 1]},
           "field": "cum_prop"
         }
       }
@@ -33,12 +37,16 @@
         },
         "x": {
           "type": "quantitative",
-          "axis": {"title": "Threshold match weight"},
+          "axis": {"format": "+f", "title": "Threshold match weight"},
           "field": "match_weight"
         },
         "y": {
           "type": "quantitative",
-          "axis": {"format": "%", "title": "Percentage of unlinkable records"},
+          "axis": {
+            "format": "%",
+            "title": "Percentage of unlinkable records",
+            "scale": {"domain": [0, 1]}
+          },
           "field": "cum_prop"
         },
         "tooltip": [
