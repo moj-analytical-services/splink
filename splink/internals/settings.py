@@ -594,9 +594,10 @@ class Settings:
             **current_settings,
         }
 
-    def match_weights_chart(self):
+    def match_weights_chart(self, show_zoom_instructions: bool = True):
         return MatchWeightsChart(
             self._parameters_as_detailed_records,
+            show_zoom_instructions=show_zoom_instructions,
         )
 
     def m_u_parameters_chart(self):

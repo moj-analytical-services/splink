@@ -214,6 +214,14 @@ class SplinkChart(ABC, Generic[T]):
 
 
 class MatchWeightsChart(SplinkChart[ComparisonLevelDetailedRecord]):
+    def __init__(
+        self,
+        records: Sequence[ComparisonLevelDetailedRecord],
+        show_zoom_instructions: bool = True,
+    ):
+        super().__init__(records)
+        self.show_zoom_instructions = show_zoom_instructions
+
     @property
     def chart_spec_file(self) -> str:
         return "match_weights_interactive_history.json"
@@ -244,6 +252,8 @@ class MatchWeightsChart(SplinkChart[ComparisonLevelDetailedRecord]):
             -max_value,
             max_value,
         ]
+        if not self.show_zoom_instructions:
+            chart_spec["title"].pop("subtitle", None)
         return chart_spec
 
 
@@ -565,9 +575,22 @@ class MatchWeightsHistogramChart(SplinkChart[ChartRecord]):
 
 
 class ParameterEstimateComparisonsChart(SplinkChart[ChartRecord]):
+    def __init__(
+        self,
+        records: Sequence[ChartRecord],
+        show_zoom_instructions: bool = True,
+    ):
+        super().__init__(records)
+        self.show_zoom_instructions = show_zoom_instructions
+
     @property
     def chart_spec_file(self) -> str:
         return "parameter_estimate_comparisons.json"
+
+    def alter_spec_from_data(self, chart_spec):
+        if not self.show_zoom_instructions:
+            chart_spec["title"].pop("subtitle", None)
+        return chart_spec
 
 
 class UnlinkablesChart(SplinkChart[ChartRecord]):
