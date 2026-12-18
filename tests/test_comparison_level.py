@@ -95,7 +95,7 @@ def test_u_probability_corresponding_to_exact_match(dialect):
         sql_condition=exact_sql,
         label_for_charts="Exact match level",
         sql_dialect=sql_dialect,
-        u_probability = u_exact,
+        u_probability=u_exact,
     )
 
     lev = ComparisonLevel(
@@ -113,4 +113,3 @@ def test_u_probability_corresponding_to_exact_match(dialect):
         "u probability corresponding to exact match should be "
         "the u probability for the exact match level."
     )
-
