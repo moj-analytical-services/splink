@@ -98,7 +98,7 @@ model_path = Path("demo_settings/model_h50k.json")
 if model_path.exists():
     settings = json.loads(model_path.read_text())
 else:
-    url = "https://raw.githubusercontent.com/moj-analytical-services/splink/master/docs/demos/demo_settings/model_h50k.json"
+    url = "https://raw.githubusercontent.com/moj-analytical-services/splink/main/docs/demos/demo_settings/model_h50k.json"
     with urllib.request.urlopen(url) as response:
         settings = json.load(response)
 

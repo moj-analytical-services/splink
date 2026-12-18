@@ -33,7 +33,7 @@ Effective versioning is crucial for ensuring Splink's compatibility across diver
 #### Compatibility Checks
 
 * **Automated Testing**: Use Continuous Integration (CI) to help test the latest python and package versions. This helps identify compatibility issues early.
-* **Matrix Testing**: Test against a matrix of dependencies or python versions to ensure broad compatibility. [pytest_run_tests_with_cache.yml](https://github.com/moj-analytical-services/splink/blob/master/.github/workflows/pytest_duckdb.yml) is currently our broad compatibility check for supported versions of python.
+* **Matrix Testing**: Test against a matrix of dependencies or python versions to ensure broad compatibility. [pytest_run_tests_with_cache.yml](https://github.com/moj-analytical-services/splink/blob/main/.github/workflows/pytest_duckdb.yml) is currently our broad compatibility check for supported versions of python.
 
 #### Handling Breaking Changes
 
@@ -43,7 +43,7 @@ Effective versioning is crucial for ensuring Splink's compatibility across diver
 #### Documentation and Communication
 
 * **Clear Documentation**: Clearly log installation instructions within the [Getting Started](https://moj-analytical-services.github.io/splink/getting_started.html#install) section of our documentation. This should cover not only standard installation procedures but also specialised instructions, for instance, installing a [:simple-duckdb:-less version of Splink](https://github.com/moj-analytical-services/splink/pull/1244), for locked down environments.
-* **Log Dependency Changes in the CHANGELOG**: Where dependencies are adjusted, ensure that changes are logged within [`CHANGELOG.md`](https://github.com/moj-analytical-services/splink/blob/master/CHANGELOG.md). This can help simplify debugging and creates a guide that can be easily referenced.
+* **Log Dependency Changes in the CHANGELOG**: Where dependencies are adjusted, ensure that changes are logged within [`CHANGELOG.md`](https://github.com/moj-analytical-services/splink/blob/main/CHANGELOG.md). This can help simplify debugging and creates a guide that can be easily referenced.
 
 #### User Support and Feedback
 
@@ -77,7 +77,7 @@ Proposed Workflow for Sunsetting Major Python Versions:
 2. **Following the Grace Period**:
     * Ensure the upgrade process is seamless and devoid of critical issues, leveraging the backward compatibility strengths of newer Python versions.
     * Address any bugs discovered during the upgrade process.
-    * Update [`pyproject.toml`](https://github.com/moj-analytical-services/splink/blob/master/pyproject.toml) accordingly. Pull requests updating our supported versions should be clearly marked with the `[DEPENDENCIES]` tag and `python_version_update` label for straightforward tracking.
+    * Update [`pyproject.toml`](https://github.com/moj-analytical-services/splink/blob/main/pyproject.toml) accordingly. Pull requests updating our supported versions should be clearly marked with the `[DEPENDENCIES]` tag and `python_version_update` label for straightforward tracking.
 
 ### Python's Development Cycle:
 

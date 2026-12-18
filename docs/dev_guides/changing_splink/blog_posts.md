@@ -8,7 +8,7 @@ For more general guidance for contributing to Splink, check out our [Contributor
 
 ## Adding a blog post
 
-The easiest way to get started with a blog post is to make a copy of one of the [pre-existing blog posts](https://github.com/moj-analytical-services/splink/tree/master/docs/blog/posts) and make edits from there. There is a metadata in the section at the top of each post which should be updated with the post date, authors and the category of the post (this is a tag system to make posts easier to find).
+The easiest way to get started with a blog post is to make a copy of one of the [pre-existing blog posts](https://github.com/moj-analytical-services/splink/tree/main/docs/blog/posts) and make edits from there. There is a metadata in the section at the top of each post which should be updated with the post date, authors and the category of the post (this is a tag system to make posts easier to find).
 
 Blog posts are ordered by date, so change the name of your post markdown file to be a recent date (YYYY-MM-DD format) to make sure it appears at the top of the blog.
 
@@ -18,7 +18,7 @@ Blog posts are ordered by date, so change the name of your post markdown file to
 
 ## Adding a new author to the blogs
 
-If you are a new author, you will need to add yourself to the [.authors.yml file](https://github.com/moj-analytical-services/splink/blob/master/docs/blog/.authors.yml).
+If you are a new author, you will need to add yourself to the [.authors.yml file](https://github.com/moj-analytical-services/splink/blob/main/docs/blog/.authors.yml).
 
 ## Testing your changes
 

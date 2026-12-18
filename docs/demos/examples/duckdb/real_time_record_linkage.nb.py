@@ -48,9 +48,9 @@ def get_settings_text() -> str:
     if local_path.exists():
         return local_path.read_text()
 
-    # fallback location for settings - the file as it is on master, for e.g. colab use
+    # fallback location for settings - the file as it is on main, for e.g. colab use
     # TODO: update ref
-    url = "https://raw.githubusercontent.com/moj-analytical-services/splink/master/docs/demos/demo_settings/real_time_settings.json"
+    url = "https://raw.githubusercontent.com/moj-analytical-services/splink/main/docs/demos/demo_settings/real_time_settings.json"
     with urllib.request.urlopen(url) as u:
         return u.read().decode()
 

@@ -6,11 +6,11 @@ tags:
 ---
 # Testing in Splink
 
-Tests in Splink make use of the [pytest](https://docs.pytest.org) framework. You can find the tests themselves in [the tests folder](https://github.com/moj-analytical-services/splink/tree/master/tests).
+Tests in Splink make use of the [pytest](https://docs.pytest.org) framework. You can find the tests themselves in [the tests folder](https://github.com/moj-analytical-services/splink/tree/main/tests).
 
 Splink tests can be broadly categorised into three sets:
 
-* **'Core' tests** - these are tests which test some specific bit of functionality which does not depend on any specific SQL dialect. They are usually unit tests - examples are testing [`InputColumn`](https://github.com/moj-analytical-services/splink/blob/master/tests/test_input_column.py) and testing the [latitude-longitude distance calculation](https://github.com/moj-analytical-services/splink/blob/master/tests/test_lat_long_distance.py).
+* **'Core' tests** - these are tests which test some specific bit of functionality which does not depend on any specific SQL dialect. They are usually unit tests - examples are testing [`InputColumn`](https://github.com/moj-analytical-services/splink/blob/main/tests/test_input_column.py) and testing the [latitude-longitude distance calculation](https://github.com/moj-analytical-services/splink/blob/main/tests/test_lat_long_distance.py).
 * **Backend-agnostic tests** - these are tests which run against some SQL backend, but which are written in such a way that they can run against many backends by making use of the [backend-agnostic testing framework](#backend-agnostic-testing). The majority of tests are of this type.
 * **Backend-specific tests** - these are tests which run against a specific SQL backend, and test some feature particular to this backend. There are not many of these, as Splink is designed to run very similarly independent of the backend used.
 
@@ -66,7 +66,7 @@ uv run pytest tests/test_u_train.py::test_u_train_multilink
 
 You may wish to run tests relating to to specific backends, tests which are backend-independent, or any combinations of these. Splink allows for various combinations by making use of `pytest`'s [`mark` feature](https://docs.pytest.org/en/latest/example/markers.html).
 
-If when you invoke pytest you pass no marks explicitly, there will be an implicit mark of `default`, as per the [pyproject.toml pytest.ini configuration](https://github.com/moj-analytical-services/splink/blob/master/pyproject.toml), and see also the [decorator.py](https://github.com/moj-analytical-services/splink/blob/master/tests/decorator.py) file.
+If when you invoke pytest you pass no marks explicitly, there will be an implicit mark of `default`, as per the [pyproject.toml pytest.ini configuration](https://github.com/moj-analytical-services/splink/blob/main/pyproject.toml), and see also the [decorator.py](https://github.com/moj-analytical-services/splink/blob/main/tests/decorator.py) file.
 
 The available options are:
 
@@ -87,7 +87,7 @@ Options for running tests on one backend only - this includes tests written [spe
 Options for running tests on multiple backends (including all backends) - this includes tests written [specifically for those backends](#backend-specific-tests), as well as [backend-agnostic tests](#backend-agnostic-testing) supported for those backends.
 
  * `pytest tests/ -m default` or equivalently `pytest tests/` - run all tests in the `default` group. The `default` group consists of the `core` tests, and those dialects in the `default` group - currently `spark` and `duckdb`.
-    * Other groups of dialects can be added and will similarly run with `pytest tests/ -m new_dialect_group`. Dialects within the current scope of testing and the groups they belong to are defined in the `dialect_groups` dictionary in [tests/decorator.py](https://github.com/moj-analytical-services/splink/blob/master/tests/decorator.py)
+    * Other groups of dialects can be added and will similarly run with `pytest tests/ -m new_dialect_group`. Dialects within the current scope of testing and the groups they belong to are defined in the `dialect_groups` dictionary in [tests/decorator.py](https://github.com/moj-analytical-services/splink/blob/main/tests/decorator.py)
 * `pytest tests/ -m all` run all tests for all available dialects
 
 These all work alongside all the other pytest options, so for instance to run the tests for training `probability_two_random_records_match` for only `duckdb`, ignoring warnings, with quiet output, and exiting on the first failure/error:
@@ -105,7 +105,7 @@ pytest -W ignore -q -x -m duckdb tests/test_estimate_prob_two_rr_match.py
 
     Another method is to utilise docker 🐳.
 
-    A pre-built Dockerfile for running tests against python version 3.9.10 can be located within [scripts/run_tests.Dockerfile](https://github.com/moj-analytical-services/splink/blob/master/scripts/run_tests.Dockerfile).
+    A pre-built Dockerfile for running tests against python version 3.9.10 can be located within [scripts/run_tests.Dockerfile](https://github.com/moj-analytical-services/splink/blob/main/scripts/run_tests.Dockerfile).
 
     To run, simply use the following docker command from within a terminal and the root folder of a Splink clone:
     ```sh
@@ -156,7 +156,7 @@ Core tests are treated the same way as ordinary pytest tests. Any test is marked
 * `@mark_with_dialects_excluding` for [backend-agnostic tests](#backend-agnostic-testing), or
 * `@mark_with_dialects_including` for [backend-specific tests](#backend-specific-tests)
 
-from the [test decorator file](https://github.com/moj-analytical-services/splink/blob/master/tests/decorator.py).
+from the [test decorator file](https://github.com/moj-analytical-services/splink/blob/main/tests/decorator.py).
 
 ### Backend-agnostic testing
 
@@ -223,7 +223,7 @@ We could similarly provide an _explicit_ parameterisation to the test, in which 
 
 The fixture `test_helpers` is simply a dictionary of the specific-dialect test helpers - here we pick the appropriate one for our test.
 
-Each helper has the same set of methods and properties, which encapsulate _all_ of the dialect-dependencies. You can find the full set of properties and methods by examining the source for the [base class `TestHelper`](https://github.com/moj-analytical-services/splink/blob/master/tests/helpers.py).
+Each helper has the same set of methods and properties, which encapsulate _all_ of the dialect-dependencies. You can find the full set of properties and methods by examining the source for the [base class `TestHelper`](https://github.com/moj-analytical-services/splink/blob/main/tests/helpers.py).
 
 ```py linenums="7"
     df = helper.load_frame_from_csv("./tests/datasets/fake_1000_from_splink_demos.csv")
@@ -282,7 +282,7 @@ If you need to exclude _multiple_ dialects this is also possible - just pass eac
 ### Backend-specific tests
 
 If you intend to write a test for a specific backend, first consider whether it is definitely specific to that backend - if not then a [backend-agnostic test](#backend-agnostic-testing) would be preferable, as then your test will be run against _many_ backends.
-If you really do need to test features peculiar to one backend, then you can write it simply as you would an ordinary `pytest` test. The only difference is that you should decorate it with `@mark_with_dialects_including` (from [tests/decorator.py](https://github.com/moj-analytical-services/splink/blob/master/tests/decorator.py)) - for example:
+If you really do need to test features peculiar to one backend, then you can write it simply as you would an ordinary `pytest` test. The only difference is that you should decorate it with `@mark_with_dialects_including` (from [tests/decorator.py](https://github.com/moj-analytical-services/splink/blob/main/tests/decorator.py)) - for example:
 
 === ":simple-duckdb: DuckDB"
     ```py

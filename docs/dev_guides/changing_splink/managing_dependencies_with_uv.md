@@ -1,12 +1,12 @@
 Splink utilises `uv` for managing its core dependencies, offering a clean and effective solution for tracking and resolving any ensuing package and version conflicts.
 
-You can find a list of Splink's core dependencies within the [pyproject.toml](https://github.com/moj-analytical-services/splink/blob/master/pyproject.toml) file.
+You can find a list of Splink's core dependencies within the [pyproject.toml](https://github.com/moj-analytical-services/splink/blob/main/pyproject.toml) file.
 
 A comprehensive list of uv commands is available in the [uv documentation](https://docs.astral.sh/uv/).
 
 ## Fundamental Commands in uv
 
-Below are some useful commands to help in the maintenance and upkeep of the [pyproject.toml](https://github.com/moj-analytical-services/splink/blob/master/pyproject.toml) file.
+Below are some useful commands to help in the maintenance and upkeep of the [pyproject.toml](https://github.com/moj-analytical-services/splink/blob/main/pyproject.toml) file.
 
 ### Adding Packages
 
@@ -75,7 +75,7 @@ To install everything:
 uv sync --group dev --group linting --group testing --group typechecking --group docs --all-extras
 ```
 
-See [pyproject.toml](https://github.com/moj-analytical-services/splink/blob/master/pyproject.toml) for details of dependency groups and available extras.
+See [pyproject.toml](https://github.com/moj-analytical-services/splink/blob/main/pyproject.toml) for details of dependency groups and available extras.
 
 ### Running commands
 

@@ -146,7 +146,7 @@ settings = SettingsCreator(
 # %% [markdown]
 # ## Method 3: Providing the spec as a dictionary
 #
-# Behind the scenes in Splink, all `Comparisons` are eventually turned into a dictionary which conforms to [the formal `jsonschema` specification of the settings dictionary](https://github.com/moj-analytical-services/splink/blob/master/splink/files/settings_jsonschema.json) and [here](https://moj-analytical-services.github.io/splink/).
+# Behind the scenes in Splink, all `Comparisons` are eventually turned into a dictionary which conforms to [the formal `jsonschema` specification of the settings dictionary](https://github.com/moj-analytical-services/splink/blob/main/splink/files/settings_jsonschema.json) and [here](https://moj-analytical-services.github.io/splink/).
 #
 # The library functions described above are convenience functions that provide a shorthand way to produce valid dictionaries.
 #

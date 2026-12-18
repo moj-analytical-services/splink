@@ -121,7 +121,7 @@ Here is a list of some of our known users and their use cases:
 	- [GN Group](https://www.gn.com/) use Splink to deduplicate large volumes of customer records
 	- [The Data City](https://thedatacity.com/) join Companies House open data to online job postings and published financial events keyed by company name and not company registration number to create a more complete picture of company activity in the UK.
 
-Sadly, we don't hear about the majority of our users or what they are working on. If you have a use case and it is not shown here please [add it to the list](https://github.com/moj-analytical-services/splink/edit/master/docs/index.md)!
+Sadly, we don't hear about the majority of our users or what they are working on. If you have a use case and it is not shown here please [add it to the list](https://github.com/moj-analytical-services/splink/edit/main/docs/index.md)!
 
 ## Awards
 
