@@ -83,3 +83,34 @@ def test_exact_match_colnames_for_non_exact_matchy_levels(sql_condition, dialect
     # not actually an exact match level
     with raises(ValueError):
         lev._exact_match_colnames  # noqa: B018
+
+
+@mark_with_dialects_excluding()
+def test_u_probability_corresponding_to_exact_match(dialect):
+    exact_sql = "NAME_l = NAME_r"
+    sql = "levenshtein(NAME_l, NAME_r) < 3"
+    sql_dialect = SplinkDialect.from_string(dialect)
+    u_exact = 1e-3
+    exact_lev = ComparisonLevel(
+        sql_condition=exact_sql,
+        label_for_charts="Exact match level",
+        sql_dialect=sql_dialect,
+        u_probability = u_exact,
+    )
+
+    lev = ComparisonLevel(
+        sql_condition=sql,
+        label_for_charts="Levenshtein level",
+        sql_dialect=sql_dialect,
+        tf_adjustment_column="NAME",
+    )
+
+    lev_u_exact = lev._u_probability_corresponding_to_exact_match(
+        [exact_lev, lev],
+    )
+
+    assert lev_u_exact == u_exact, (
+        "u probability corresponding to exact match should be "
+        "the u probability for the exact match level."
+    )
+
