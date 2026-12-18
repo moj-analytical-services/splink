@@ -590,7 +590,7 @@ class ComparisonLevel:
             return False
 
         sql_syntax_tree = sqlglot.parse_one(
-            self.sql_condition.lower(), read=self.sqlglot_dialect
+            self.sql_condition, read=self.sqlglot_dialect
         )
         sql_cnf = simplify(normalize(sql_syntax_tree))
 
@@ -603,7 +603,7 @@ class ComparisonLevel:
     @property
     def _exact_match_colnames(self):
         sql_syntax_tree = sqlglot.parse_one(
-            self.sql_condition.lower(), read=self.sqlglot_dialect
+            self.sql_condition, read=self.sqlglot_dialect
         )
         sql_cnf = simplify(normalize(sql_syntax_tree))
 
@@ -644,7 +644,7 @@ class ComparisonLevel:
             colnames = level._exact_match_colnames
             if len(colnames) != 1:
                 continue
-            if colnames[0] == self._tf_adjustment_input_column_name.lower():
+            if colnames[0] == self._tf_adjustment_input_column_name:
                 u_prob = level.u_probability
                 if u_prob is None:
                     raise ValueError(
