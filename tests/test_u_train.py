@@ -5,7 +5,9 @@ import pyarrow as pa
 import pytest
 
 import splink.internals.comparison_library as cl
+from splink.internals.duckdb.database_api import DuckDBAPI
 from splink.internals.estimate_u import _proportion_sample_size_link_only
+from splink.internals.linker import Linker
 from splink.internals.pipeline import CTEPipeline
 from tests.decorator import mark_with_dialects_excluding
 
@@ -416,3 +418,34 @@ def test_seed_u_outputs_different_order(test_helpers, dialect):
     # should have got the same u-value each time, as we supply a seed
     # input data is same, just shuffled - should get ordered when we sample
     assert len(u_vals) == 1
+
+
+@pytest.mark.duckdb
+def test_duckdb_arrow_rebatching_matches_unbatched_and_cleans_up(fake_1000):
+    settings = {
+        "link_type": "dedupe_only",
+        "comparisons": [cl.LevenshteinAtThresholds("first_name", 2)],
+    }
+
+    con_single = duckdb.connect(":memory:")
+    con_single.sql("SET threads = 1")
+    db_api_single = DuckDBAPI(connection=con_single, output_schema="custom_u_schema")
+    linker_single = Linker(db_api_single.register(fake_1000), settings)
+    linker_single.training.estimate_u_using_random_sampling(max_pairs=1e5, seed=42)
+
+    con_multi = duckdb.connect(":memory:")
+    con_multi.sql("SET threads = 4")
+    db_api_multi = DuckDBAPI(connection=con_multi, output_schema="custom_u_schema")
+    linker_multi = Linker(db_api_multi.register(fake_1000), settings)
+    linker_multi.training.estimate_u_using_random_sampling(max_pairs=1e5, seed=42)
+
+    assert (
+        linker_multi._settings_obj._parameter_estimates_as_records
+        == linker_single._settings_obj._parameter_estimates_as_records
+    )
+    leftover = [
+        row[2]
+        for row in con_multi.sql("SHOW ALL TABLES").fetchall()
+        if str(row[2]).startswith("__splink__df_concat_sample")
+    ]
+    assert leftover == []
