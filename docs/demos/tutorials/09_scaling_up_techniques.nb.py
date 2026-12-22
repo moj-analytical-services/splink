@@ -82,7 +82,7 @@ linker = Linker(df_sdf, settings)
 # `record_sample_proportion` defaults to `0.05` (a 5% sample), so these functions already estimate from a sample by default. Lowering it makes the estimate faster but less precise; setting `record_sample_proportion=1.0` computes the exact count.
 #
 # !!! note "Sampling is quadratically cheaper"
-#     Blocking is a join, so the number of comparisons grows quadratically with the number of records. Because `record_sample_proportion` samples both sides of the join, taking a fraction `p` of records causes a reduction in comparisons of `p²`. Splink then scales the count back up by `1 / p²`). So a 10% sample (`record_sample_proportion=0.1`) generates roughly 1% of the comparisons.
+#     Because `record_sample_proportion` samples both sides of the join, a fraction `p` of records yields roughly `p²` of the comparisons. Splink then scales the count back up by `1 / p²`. So a 10% sample (`record_sample_proportion=0.1`) generates roughly 1% of the comparisons.
 
 # %%
 from splink.blocking_analysis import count_comparisons_from_blocking_rules
@@ -90,7 +90,7 @@ from splink.blocking_analysis import count_comparisons_from_blocking_rules
 # Estimate the count from a 30% sample of records (faster, approximate)
 counts_estimated = count_comparisons_from_blocking_rules(
     df_sdf,
-    blocking_rules=block_on("first_name", "city"),
+    blocking_rules=block_on("city"),
     link_type="dedupe_only",
     record_sample_proportion=0.3,
 )
@@ -101,7 +101,7 @@ print(f"Estimated from 30% sample: {estimated_count:,} comparisons")
 # Compute the exact count over all records (slower, exact)
 counts_exact = count_comparisons_from_blocking_rules(
     df_sdf,
-    blocking_rules=block_on("first_name", "city"),
+    blocking_rules=block_on("city"),
     link_type="dedupe_only",
     record_sample_proportion=1.0,
 )
@@ -109,7 +109,7 @@ exact_count = counts_exact[0]["marginal_comparison_count"]
 print(f"Exact over all records: {exact_count:,} comparisons")
 
 # %% [markdown]
-# On a small dataset like this the sampled estimate may differ noticeably from the exact count — there simply aren't many records to sample from. On large datasets a small sample gives a good estimate, which is exactly where the speed-up matters.
+# On a small dataset like this the sampled estimate may differ noticeably from the exact count — there simply aren't many records to sample from. On large datasets, a small sample can give a good estimate when it produces enough sampled pairs for the rule.
 #
 # The same `record_sample_proportion` argument is available on `chart_comparisons_from_blocking_rules`.
 
@@ -130,7 +130,7 @@ deterministic_rules = [
 linker.training.estimate_probability_two_random_records_match(
     deterministic_rules,
     recall=0.7,
-    record_sample_proportion=0.5,
+    record_sample_proportion=1.0,
 )
 
 # %% [markdown]
