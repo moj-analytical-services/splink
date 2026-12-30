@@ -160,6 +160,75 @@ def test_perc_difference(test_helpers, dialect):
 
 
 @mark_with_dialects_excluding()
+def test_perc_difference_integers_negatives_and_zeros(test_helpers, dialect):
+    helper = test_helpers[dialect]
+    db_api = helper.db_api()
+
+    test_cases = [
+        {
+            "description": "PercentageDifferenceLevel within 10%",
+            "level": cll.PercentageDifferenceLevel("amount", 0.1),
+            "inputs": [
+                # integers
+                {"amount_l": 1, "amount_r": 1000, "expected": False},
+                {"amount_l": 1000, "amount_r": 1, "expected": False},
+                {"amount_l": 95, "amount_r": 100, "expected": True},
+                # negative numbers
+                {"amount_l": -100, "amount_r": -10, "expected": False},
+                {"amount_l": -100, "amount_r": -95, "expected": True},
+                # opposite signs
+                {"amount_l": -100, "amount_r": 100, "expected": False},
+                {"amount_l": -100, "amount_r": 1, "expected": False},
+                # one value is zero
+                {"amount_l": 0, "amount_r": 5, "expected": False},
+                {"amount_l": -5, "amount_r": 0, "expected": False},
+            ],
+        },
+        {
+            "description": "PercentageDifferenceLevel within 10%, negative floats",
+            "level": cll.PercentageDifferenceLevel("amount", 0.1),
+            "inputs": [
+                {"amount_l": -100.0, "amount_r": -10.0, "expected": False},
+                {"amount_l": -100.0, "amount_r": -95.0, "expected": True},
+            ],
+        },
+    ]
+
+    run_is_in_level_tests(test_cases, db_api)
+
+
+@mark_with_dialects_excluding()
+def test_perc_difference_both_zero_does_not_error(test_helpers, dialect):
+    helper = test_helpers[dialect]
+    db_api = helper.db_api()
+
+    comparison = cl.CustomComparison(
+        comparison_description="amount",
+        comparison_levels=[
+            cll.NullLevel("amount"),
+            cll.PercentageDifferenceLevel("amount", 0.1),
+            cll.ElseLevel(),
+        ],
+    )
+
+    test_cases = [
+        {
+            "comparison": comparison,
+            "inputs": [
+                {
+                    "amount_l": 0,
+                    "amount_r": 0,
+                    "expected_value": 0,
+                    "expected_label": "All other comparisons",
+                },
+            ],
+        },
+    ]
+
+    run_comparison_vector_value_tests(test_cases, db_api)
+
+
+@mark_with_dialects_excluding()
 def test_levenshtein_level(test_helpers, dialect):
     helper = test_helpers[dialect]
     db_api = helper.db_api()
