@@ -111,6 +111,10 @@ def on_page_markdown(
 
     See https://www.mkdocs.org/dev-guide/plugins/#on_page_markdown for details.
     """
+    # Jupytext renders .nb.py sources to .ipynb before MkDocs runs.
+    if page.edit_url and page.edit_url.endswith(".ipynb"):
+        page.edit_url = page.edit_url.removesuffix(".ipynb") + ".nb.py"
+
     if (replaced_markdown := include_markdown(markdown)) is not None:
         return replaced_markdown
     # this only works if we don't have files that need links rewritten + includes
