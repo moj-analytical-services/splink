@@ -49,6 +49,7 @@ docs = [
     "griffe>=1.4.0",
     # keep jinja2 relaxed so it doesn't constrain us in rest of dev
     "Jinja2>=3.1.6",
+    "lxml",
     "mkdocs>=1.6.1",
     "mkdocs-llmstxt>=0.5.0",
     # TODO: maybe we can use this to remove generating dataset docs as separate step
