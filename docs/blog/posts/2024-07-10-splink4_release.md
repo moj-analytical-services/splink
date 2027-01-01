@@ -18,7 +18,7 @@ Version 4 is recommended to all new users.   For existing users, there has been 
 
 The improvements we've made to the user experience mean that Splink 4 syntax is not backwards compatible, so Splink 3 scripts will need to be adjusted to work in Splink 4.  However, the model serialisation format is unchanged, so models saved from Splink 3 in `.json` format can be imported into Splink 4.
 
-To get started quickly with Splink 4, checkout the [examples](../../demos/examples/examples_index.md).  You can see how things have changed by comparing them to the [Splink 3 examples](https://moj-analytical-services.github.io/splink3_legacy_docs/demos/examples/examples_index.html), or see the screenshot at the bottom of this post.
+To get started quickly with Splink 4, checkout the [examples](../../demos/examples/examples_index.md).  You can see how things have changed by comparing them to the [Splink 3 examples](https://github.com/moj-analytical-services/splink/tree/v3.9.14/docs/demos/examples), or see the screenshot at the bottom of this post.
 
 ## Main enhancements
 
@@ -53,7 +53,7 @@ Conceptually, there are no major changes in Splink 4. Splink 4 code follows the 
 
 That said, there have been significant changes to the syntax and a reorganisation of functions.
 
-For users wishing to familiarise themselves with Splink 4, we recommend the easiest way is to compare and contrast the new [examples](../../demos/examples/examples_index.md) with their [Splink 3 equivalents](https://moj-analytical-services.github.io/splink3_legacy_docs/demos/examples/examples_index.html).
+For users wishing to familiarise themselves with Splink 4, we recommend the easiest way is to compare and contrast the new [examples](../../demos/examples/examples_index.md) with their [Splink 3 equivalents](https://github.com/moj-analytical-services/splink/tree/v3.9.14/docs/demos/examples).
 
 You may also find the following screenshot useful, which shows the diff of a fairly standard Splink 3 workflow that has been rewritten in Splink 4.
 

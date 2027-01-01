@@ -24,7 +24,7 @@ Latest Splink version: [v3.9.4](https://github.com/moj-analytical-services/splin
 
 There’s now an option to make EM training much faster - in one example we’ve seen at [1000x fold speedup](https://github.com/moj-analytical-services/splink/pull/1369#issuecomment-1611214919).  Kudos to external contributor [@aymonwuolanne](https://github.com/moj-analytical-services/splink/pull/1369) from the Australian Bureau of Statistics!
 
-To make use of this, set the [`estimate_without_term_frequencies`](https://moj-analytical-services.github.io/splink/linkerest.html#splink.linker.Linker.estimate_parameters_using_expectation_maximisation) parameter to True; for example:
+To make use of this, set the [`estimate_without_term_frequencies`](../../api_docs/training.md#splink.internals.linker_components.training.LinkerTraining.estimate_parameters_using_expectation_maximisation) parameter to True; for example:
 
 ```py
 linker.estimate_parameters_using_expectation_maximisation(..., estimate_without_term_frequencies=True)
@@ -60,17 +60,17 @@ brl.exact_match_rule("date_of_birth")
 
 **Note**: from Splink v3.9.6, `exact_match_rule` has been superseded by `block_on`. We advise using this going forward.
 
-Check out these new functions in the [BRL Documentation](https://moj-analytical-services.github.io/splink/blocking_rule_library.html) as well as some new [Blocking Topic Guides](https://moj-analytical-services.github.io/splink/topic_guides/blocking/blocking_rules.html) to better explain what Blocking Rules are, how they are used in Splink, and how to choose them.
+Check out these new functions in the [BRL Documentation](../../api_docs/blocking.md) as well as some new [Blocking Topic Guides](https://moj-analytical-services.github.io/splink/topic_guides/blocking/blocking_rules.html) to better explain what Blocking Rules are, how they are used in Splink, and how to choose them.
 
 Keep a look out, as there are more improvements in the pipeline for Blocking in the coming months!
 
 ## :elephant: Postgres Support
 
-With a massive thanks to external contributor [@hanslemm](https://github.com/moj-analytical-services/splink/pull/1191), Splink now supports :simple-postgresql: Postgres. To get started, check out the [Postgres Topic Guide](https://moj-analytical-services.github.io/splink/topic_guides/backends/postgres.html).
+With a massive thanks to external contributor [@hanslemm](https://github.com/moj-analytical-services/splink/pull/1191), Splink now supports :simple-postgresql: Postgres. To get started, check out the [Postgres Topic Guide](../../topic_guides/splink_fundamentals/backends/postgres.md).
 
 ## :label: Clerical Labelling Tool (beta)
 
-Clerical labelling is an important tool for [generating performance metrics](https://moj-analytical-services.github.io/splink/demos/tutorials/07_Quality_assurance.html) for linkage models (False Positive Rate, Recall, Precision etc.).
+Clerical labelling is an important tool for [generating performance metrics](../../demos/tutorials/07_Evaluation.ipynb) for linkage models (False Positive Rate, Recall, Precision etc.).
 
 Splink now has a (beta) GUI for clerical labelling which produces labels in a form that can be easily ingested into Splink to generate these performance metrics. Check out the [example tool](https://robinlinacre.com/splink_example_charts/example_charts/splink3/labelling_tool_dedupe_only.html), linked [Pull Request](https://github.com/moj-analytical-services/splink/pull/1208), and some previous tweets:
 
@@ -138,7 +138,7 @@ import splink.duckdb.duckdb_comparison_library as cl
 email_comparison = cl.levenshtein_at_thresholds("email", valid_string_regex="^[^@]+")
 ```
 
-For more on how Regular Expressions can be used in Splink, check out the [Regex topic guide](https://moj-analytical-services.github.io/splink/topic_guides/comparisons/regular_expressions.html#example-using-valid_string_regex).
+For more on how Regular Expressions can be used in Splink, check out the [Regex topic guide](../../topic_guides/comparisons/regular_expressions.ipynb#examples).
 
 Note: from Splink v3.9.6, `valid_string_regex` has been renamed as `valid_string_pattern`.
 
@@ -148,7 +148,7 @@ We have been putting a lot of effort into improving our documentation site, incl
 
 Some of the improvements include:
 
-* More Topic Guides covering things such as [Record Linkage Theory](https://moj-analytical-services.github.io/splink/topic_guides/theory/record_linkage.html), [Guidance on Splink's backends](https://moj-analytical-services.github.io/splink/topic_guides/backends/backends.html) and [String Fuzzy Matching](https://moj-analytical-services.github.io/splink/topic_guides/comparisons/choosing_comparators.html).
+* More Topic Guides covering things such as [Record Linkage Theory](https://moj-analytical-services.github.io/splink/topic_guides/theory/record_linkage.html), [Guidance on Splink's backends](../../topic_guides/splink_fundamentals/backends/backends.md) and [String Fuzzy Matching](https://moj-analytical-services.github.io/splink/topic_guides/comparisons/choosing_comparators.html).
 * A [Contributors Guide](../../dev_guides/CONTRIBUTING.md) to make contributing to Splink even easier. If you are interested in getting involved in open source, check the guide out!
 * Adding tables to the Comparison [libraries documentation](../../api_docs/comparison_level_library.md) to show the functions available for each SQL backend.
 
