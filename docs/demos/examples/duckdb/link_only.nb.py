@@ -15,7 +15,7 @@
 # %% [markdown]
 # ## Linking without deduplication
 #
-# A simple record linkage model using the `link_only` [link type](https://moj-analytical-services.github.io/splink/settings_dict_guide.html#link_type).
+# A simple record linkage model using the `link_only` [link type](https://moj-analytical-services.github.io/splink/api_docs/settings_dict_guide.html#link_type).
 #
 # With `link_only`, only between-dataset record comparisons are generated. No within-dataset record comparisons are created, meaning that the model does not attempt to find within-dataset duplicates.
 #

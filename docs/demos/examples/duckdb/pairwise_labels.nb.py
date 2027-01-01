@@ -34,7 +34,7 @@
 #
 # It is assumed that every record in the table represents a certain match.
 #
-# Note that the column names above are the defaults. They should correspond to the values you've set for [`unique_id_column_name`](https://moj-analytical-services.github.io/splink/settings_dict_guide.html#unique_id_column_name) and [`source_dataset_column_name`](https://moj-analytical-services.github.io/splink/settings_dict_guide.html#source_dataset_column_name), if you've chosen custom values.
+# Note that the column names above are the defaults. They should correspond to the values you've set for [`unique_id_column_name`](https://moj-analytical-services.github.io/splink/api_docs/settings_dict_guide.html#unique_id_column_name) and [`source_dataset_column_name`](https://moj-analytical-services.github.io/splink/api_docs/settings_dict_guide.html#source_dataset_column_name), if you've chosen custom values.
 #
 
 # %% tags=["hide_input"]
