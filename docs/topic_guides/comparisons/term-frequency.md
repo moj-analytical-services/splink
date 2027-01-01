@@ -216,3 +216,48 @@ TF adjustments will not be applied to any comparison level without explicitly be
 Another example of where you may wish to limit the impact of TF adjustments is for exceedingly rare values. As defined above, the TF-adjusted match weight, K is inversely proportional to the term frequency, allowing K to become very large in some cases.
 
 Let’s say we have a handful of records with the misspelt first name “Siohban” (rather than “Siobhan”). Fuzzy matches between the two spellings will rightly be adjusted on the basis of the frequency of the correct spelling, but there will be a small number of cases where the misspellings match one another. Given we suspect these values are more likely to be misspellings of more common names, rather than a distinct and very rare name, we can mitigate this effect by imposing a minimum value on the term frequency used (equivalent to the u value). This can be added to your full settings dictionary as in the example above using `"tf_minimum_u_value": 0.001`. This means that for values with a frequency of <1 in 1000, it will be set to 0.001.
+
+### Entities with many records
+
+Splink calculates term frequencies by counting records, not distinct entities. This matters for deduplication if some entities have many more records than others, because an entity with many records makes its own values look common.
+
+For example, consider a dataset of 1,000 records, where the u probability for an exact match on **surname** is 0.01:
+
+| Surname | Who has it | Term frequency | TF adjustment to match weight |
+|---|---|---|---|
+| Mercer | 50 people with 1 record each | 0.05 | -2.3 |
+| Thackeray | 1 person with 50 records | 0.05 | -2.3 |
+
+Both surnames get the same adjustment, although two records with the surname Thackeray are much stronger evidence of a match. If entities have similar numbers of records, the effect is small.
+
+If you can estimate how many distinct entities share each value, you can provide your own term frequencies with [`register_term_frequency_lookup`](../../api_docs/table_management.md). The estimate could come from an existing identifier, the clusters from an earlier linkage, or an external source such as published surname counts. For example, if every record in `df` has a `person_id`, such as the `cluster_id` from an earlier linkage:
+
+```py
+import duckdb
+
+from splink import DuckDBAPI, Linker
+
+con = duckdb.connect()
+con.register("records", df)
+
+tf_surname = con.sql("""
+    WITH people AS (
+        SELECT DISTINCT person_id, surname
+        FROM records
+        WHERE surname IS NOT NULL
+    )
+    SELECT
+        surname,
+        count(*) / (SELECT count(*) FROM people) AS tf_surname
+    FROM people
+    GROUP BY surname
+""")
+
+db_api = DuckDBAPI(con)
+linker = Linker(db_api.register(df), settings)
+linker.table_management.register_term_frequency_lookup(
+    db_api.register(tf_surname), "surname"
+)
+```
+
+Register the lookup before training the model or making predictions, so that it is used throughout. In the example above, this changes the adjustment for Thackeray to +3.2, while the adjustment for Mercer stays close to its original value, at -2.4.
