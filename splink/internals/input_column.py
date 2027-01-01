@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from copy import copy
 from dataclasses import dataclass, replace
+from functools import lru_cache
 from typing import TYPE_CHECKING, Optional, Type
 
 import sqlglot
@@ -92,11 +93,15 @@ class SqlglotColumnTreeBuilder:
             return exp.alias_(tree, self.alias, quoted=self.quoted)
         return tree
 
+    # Frozen builders compare by value, including dialect and quoting. Cache
+    # only the rendered string so callers still get a fresh, mutable AST.
     @property
+    @lru_cache(maxsize=1024)  # noqa: B019 - bounded cache of frozen values
     def sql(self) -> str:
         return self.as_sqlglot_tree.sql(dialect=self.sqlglot_dialect)
 
     @classmethod
+    @lru_cache(maxsize=512)
     def from_raw_column_name_or_column_reference(cls, input_str, sqlglot_dialect):
         def tree_to_sqlglot_column_tree_builder_args(sqlglot_tree, sqlglot_dialect):
             args = {"sqlglot_dialect": sqlglot_dialect, "quoted": True}
