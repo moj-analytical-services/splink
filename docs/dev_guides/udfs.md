@@ -8,15 +8,10 @@ For example, DuckDB has an in-built string comparison function for [Jaccard simi
 
 Spark supports [UDFs written in Scala and Java](https://spark.apache.org/docs/latest/sql-ref-functions-udf-scalar.html#:~:text=User%2DDefined%20Functions%20(UDFs),invoke%20them%20in%20Spark%20SQL.).
 
-Splink currently uses UDFs written in Scala and are implemented as follows:
+Splink ships its Scala UDFs as Java Archive (JAR) files in the [spark_jars folder](https://github.com/moj-analytical-services/splink/tree/main/splink/internals/files/spark_jars).
+The [jar_location.py module](https://github.com/moj-analytical-services/splink/blob/main/splink/internals/spark/jar_location.py) selects the JAR for your Spark version and lists the Scala classes and SQL function names to register.
 
--  The UDFs are created in a separate repository, [`splink_scalaudfs`](https://github.com/moj-analytical-services/splink_scalaudfs), with the Scala functions being defined in [`Similarity.scala`](https://github.com/moj-analytical-services/splink_scalaudfs/blob/main/src/main/scala/uk/gov/moj/dash/linkage/Similarity.scala).
-- The functions are then stored in a Java Archive (JAR) file - for more on JAR files, see the [Java documentation](https://docs.oracle.com/javase/8/docs/technotes/guides/jar/jarGuide.html).
-- Once the JAR file containing the UDFs has been created, it is copied across to the [spark_jars folder](https://github.com/moj-analytical-services/splink/tree/main/splink/files/spark_jars) in Splink.
-- Specify the the correct [jar location](https://github.com/moj-analytical-services/splink/blob/main/splink/spark/jar_location.py) within Splink.
-- UDFS are then [registered within the Spark Linker](https://github.com/moj-analytical-services/splink/blob/879a34a6f8e548f14733924092f0c773d6f93f72/splink/spark/spark_linker.py#L246).
-
-Now the Spark UDFs have been successfully registered, they can be used in Spark SQL. For example,
+By default, [SparkAPI](https://github.com/moj-analytical-services/splink/blob/main/splink/internals/spark/database_api.py) registers these functions so you can use them in Spark SQL. For example,
 
 ```
 jaccard("name_column_1", "name_column_2") >= 0.9
