@@ -668,21 +668,31 @@ class PairwiseStringDistanceFunctionLevel(ComparisonLevelCreator):
             "max": sql_dialect.array_max_function_name,
         }[self._aggregator()]
 
+        inner_pair_lambda = sql_dialect.lambda_expression("y", "[x, y]")
+        outer_pair_lambda = sql_dialect.lambda_expression(
+            "x",
+            f"""{sql_dialect.array_transform_function_name}(
+                                    {col.name_r},
+                                    {inner_pair_lambda}
+                                )""",
+        )
+        distance_lambda = sql_dialect.lambda_expression(
+            "pair",
+            f"""{distance_function_name_transpiled}(
+                            pair[{sql_dialect.array_first_index}],
+                            pair[{sql_dialect.array_first_index + 1}]
+                        )""",
+        )
+
         return f"""{aggregator_func}(
                     {sql_dialect.array_transform_function_name}(
                         flatten(
                             {sql_dialect.array_transform_function_name}(
                                 {col.name_l},
-                                x -> {sql_dialect.array_transform_function_name}(
-                                    {col.name_r},
-                                    y -> [x, y]
-                                )
+                                {outer_pair_lambda}
                             )
                         ),
-                        pair -> {distance_function_name_transpiled}(
-                            pair[{sql_dialect.array_first_index}],
-                            pair[{sql_dialect.array_first_index + 1}]
-                        )
+                        {distance_lambda}
                     )
                 ) {self._comparator()} {self.distance_threshold}"""
 

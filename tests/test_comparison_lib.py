@@ -153,3 +153,44 @@ def test_set_to_lowercase(test_helpers, dialect):
     ]
 
     run_comparison_vector_value_tests(test_cases, db_api)
+
+
+def test_pairwise_string_distance_lambda_dialect_syntax():
+    import pandas as pd
+
+    from splink import DuckDBAPI, Linker, SettingsCreator, block_on
+    from splink.internals.dialects import DuckDBDialect, SparkDialect
+
+    level = cl.PairwiseStringDistanceFunctionAtThresholds(
+        "names", "levenshtein", [1, 2]
+    ).create_comparison_levels()[2]
+
+    duckdb_sql = level.create_sql(DuckDBDialect())
+    assert "lambda x:" in duckdb_sql
+    assert "lambda y: [x, y]" in duckdb_sql
+    assert "lambda pair:" in duckdb_sql
+    assert "->" not in duckdb_sql
+
+    spark_sql = level.create_sql(SparkDialect())
+    assert "x ->" in spark_sql
+    assert "y -> [x, y]" in spark_sql
+    assert "pair ->" in spark_sql
+
+    df = pd.DataFrame(
+        [
+            {"unique_id": 1, "city": "Leeds", "names": ["robert", "bob"]},
+            {"unique_id": 2, "city": "Leeds", "names": ["roberta", "rob"]},
+        ]
+    )
+    settings = SettingsCreator(
+        link_type="dedupe_only",
+        comparisons=[
+            cl.PairwiseStringDistanceFunctionAtThresholds(
+                "names", "levenshtein", [1, 2]
+            )
+        ],
+        blocking_rules_to_generate_predictions=[block_on("city")],
+    )
+    linker = Linker(DuckDBAPI().register(df), settings)
+    preds = linker.inference.predict().as_pandas_dataframe()
+    assert len(preds) == 1

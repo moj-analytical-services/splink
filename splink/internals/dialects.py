@@ -142,6 +142,9 @@ class SplinkDialect(ABC):
             "first array index defined"
         )
 
+    def lambda_expression(self, param: str, body: str) -> str:
+        return f"{param} -> {body}"
+
     @property
     def greatest_function_name(self):
         raise NotImplementedError(
@@ -309,6 +312,9 @@ class DuckDBDialect(SplinkDialect):
     @property
     def array_first_index(self):
         return 1
+
+    def lambda_expression(self, param: str, body: str) -> str:
+        return f"lambda {param}: {body}"
 
     @property
     def greatest_function_name(self):
