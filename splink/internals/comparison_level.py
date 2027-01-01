@@ -101,6 +101,16 @@ def _default_m_values(num_levels: int) -> list[float]:
     return [split_remainder] * (num_levels - 1) + [proportion_exact_match]
 
 
+@lru_cache(maxsize=256)
+def _validate_sql_condition(sql: str, dialect: str) -> bool:
+    """Cache successful validation without retaining the level or its parse tree."""
+    try:
+        sqlglot.parse_one(sql, read=dialect)
+    except sqlglot.ParseError as e:
+        raise ValueError(f"Error parsing sql_statement:\n{sql}") from e
+    return True
+
+
 @lru_cache(maxsize=None)
 def _input_columns_used_by_sql_condition_cached(
     sql_condition: str, sqlglot_dialect: str
@@ -531,13 +541,7 @@ class ComparisonLevel:
         sql = self.sql_condition
         if self._is_else_level:
             return True
-        dialect = self.sqlglot_dialect
-        try:
-            sqlglot.parse_one(sql, read=dialect)
-        except sqlglot.ParseError as e:
-            raise ValueError(f"Error parsing sql_statement:\n{sql}") from e
-
-        return True
+        return _validate_sql_condition(sql, self.sqlglot_dialect)
 
     @property
     def _input_columns_used_by_sql_condition(self) -> list[InputColumn]:
