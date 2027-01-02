@@ -96,12 +96,12 @@ class SqlglotColumnTreeBuilder:
     # Frozen builders compare by value, including dialect and quoting. Cache
     # only the rendered string so callers still get a fresh, mutable AST.
     @property
-    @lru_cache(maxsize=1024)  # noqa: B019 - bounded cache of frozen values
+    @lru_cache(maxsize=512)  # noqa: B019 - bounded cache of frozen values
     def sql(self) -> str:
         return self.as_sqlglot_tree.sql(dialect=self.sqlglot_dialect)
 
     @classmethod
-    @lru_cache(maxsize=512)
+    @lru_cache(maxsize=128)
     def from_raw_column_name_or_column_reference(cls, input_str, sqlglot_dialect):
         def tree_to_sqlglot_column_tree_builder_args(sqlglot_tree, sqlglot_dialect):
             args = {"sqlglot_dialect": sqlglot_dialect, "quoted": True}
