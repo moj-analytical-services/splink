@@ -25,7 +25,7 @@ from splink.internals.input_column import SqlglotColumnTreeBuilder as Builder
 from tests.basic_settings import get_settings_dict
 
 parse = Builder.from_raw_column_name_or_column_reference.__func__
-render = Builder.sql.fget
+render = Builder._sql_with
 validate = levels._validate_sql_condition
 caches = (parse, render, validate)
 
@@ -38,7 +38,7 @@ def uncached():
             "from_raw_column_name_or_column_reference",
             classmethod(parse.__wrapped__),
         ),
-        patch.object(Builder, "sql", property(render.__wrapped__)),
+        patch.object(Builder, "_sql_with", render.__wrapped__),
         patch.object(levels, "_validate_sql_condition", validate.__wrapped__),
     ):
         yield
