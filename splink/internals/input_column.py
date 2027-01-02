@@ -93,12 +93,16 @@ class SqlglotColumnTreeBuilder:
             return exp.alias_(tree, self.alias, quoted=self.quoted)
         return tree
 
-    # Frozen builders compare by value, including dialect and quoting. Cache
-    # only the rendered string so callers still get a fresh, mutable AST.
     @property
-    @lru_cache(maxsize=512)  # noqa: B019 - bounded cache of frozen values
     def sql(self) -> str:
-        return self.as_sqlglot_tree.sql(dialect=self.sqlglot_dialect)
+        return self._sql_with()
+
+    # Look up the SQL before creating a temporary builder. The frozen builder
+    # includes dialect and quoting, and the cache holds only immutable results.
+    @lru_cache(maxsize=512)  # noqa: B019 - bounded cache of frozen values
+    def _sql_with(self, **changes: str | bool) -> str:
+        builder = replace(self, **changes) if changes else self
+        return builder.as_sqlglot_tree.sql(dialect=builder.sqlglot_dialect)
 
     @classmethod
     @lru_cache(maxsize=128)
@@ -256,26 +260,32 @@ class InputColumn:
     @property
     def name_l(self) -> str:
         new_column_name = self.col_builder.column_name + "_l"
-        return replace(self.col_builder, column_name=new_column_name).sql
+        return self.col_builder._sql_with(column_name=new_column_name)
 
     @property
     def name_r(self) -> str:
         new_column_name = self.col_builder.column_name + "_r"
-        return replace(self.col_builder, column_name=new_column_name).sql
+        return self.col_builder._sql_with(column_name=new_column_name)
 
     @property
     def names_l_r(self):
         return [self.name_l, self.name_r]
 
+    def _unquoted_alias(self, side: str) -> str:
+        # Keep any bracket key or index in the alias, e.g. coords_l['lat'].
+        return self.col_builder._sql_with(
+            column_name=f"{self.col_builder.column_name}_{side}", quoted=False
+        )
+
     @property
     def l_name_as_l(self) -> str:
-        alias = self.unquote().name_l
-        return replace(self.col_builder, table="l", alias=alias).sql
+        alias = self._unquoted_alias("l")
+        return self.col_builder._sql_with(table="l", alias=alias)
 
     @property
     def r_name_as_r(self) -> str:
-        alias = self.unquote().name_r
-        return replace(self.col_builder, table="r", alias=alias).sql
+        alias = self._unquoted_alias("r")
+        return self.col_builder._sql_with(table="r", alias=alias)
 
     @property
     def l_r_names_as_l_r(self) -> list[str]:
@@ -284,17 +294,17 @@ class InputColumn:
     @property
     def tf_name(self) -> str:
         new_column_name = self._tf_prefix + self.col_builder.column_name
-        return replace(self.col_builder, column_name=new_column_name).sql
+        return self.col_builder._sql_with(column_name=new_column_name)
 
     @property
     def tf_name_l(self) -> str:
         new_column_name = self._tf_prefix + self.col_builder.column_name + "_l"
-        return replace(self.col_builder, column_name=new_column_name).sql
+        return self.col_builder._sql_with(column_name=new_column_name)
 
     @property
     def tf_name_r(self) -> str:
         new_column_name = self._tf_prefix + self.col_builder.column_name + "_r"
-        return replace(self.col_builder, column_name=new_column_name).sql
+        return self.col_builder._sql_with(column_name=new_column_name)
 
     @property
     def tf_name_l_r(self) -> list[str]:
@@ -302,15 +312,15 @@ class InputColumn:
 
     @property
     def l_tf_name_as_l(self) -> str:
-        alias = self._tf_prefix + self.unquote().name_l
+        alias = self._tf_prefix + self._unquoted_alias("l")
         name = self._tf_prefix + self.col_builder.column_name
-        return replace(self.col_builder, table="l", column_name=name, alias=alias).sql
+        return self.col_builder._sql_with(table="l", column_name=name, alias=alias)
 
     @property
     def r_tf_name_as_r(self) -> str:
-        alias = self._tf_prefix + self.unquote().name_r
+        alias = self._tf_prefix + self._unquoted_alias("r")
         name = self._tf_prefix + self.col_builder.column_name
-        return replace(self.col_builder, table="r", column_name=name, alias=alias).sql
+        return self.col_builder._sql_with(table="r", column_name=name, alias=alias)
 
     @property
     def l_r_tf_names_as_l_r(self) -> list[str]:
