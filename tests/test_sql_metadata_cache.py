@@ -1,14 +1,15 @@
 from dataclasses import replace
+from unittest.mock import patch
 
 import pytest
 import sqlglot
 
 from splink.internals.comparison_level import ComparisonLevel, _validate_sql_condition
 from splink.internals.dialects import SplinkDialect
-from splink.internals.input_column import SqlglotColumnTreeBuilder
+from splink.internals.input_column import InputColumn, SqlglotColumnTreeBuilder
 
 parse = SqlglotColumnTreeBuilder.from_raw_column_name_or_column_reference
-render = SqlglotColumnTreeBuilder.sql.fget
+render = SqlglotColumnTreeBuilder._sql_with
 
 
 @pytest.fixture(autouse=True)
@@ -69,3 +70,17 @@ def test_cache_limits_and_eviction():
     assert _validate_sql_condition.cache_info().currsize == 256
     assert parse("city_0", "duckdb").sql == '"city_0"'
     assert parse.cache_info().misses == 514
+
+
+def test_repeated_alias_skips_builder_replacement():
+    column = InputColumn("person['key']", sqlglot_dialect_str="duckdb")
+    expected = column.l_name_as_l
+    assert render.cache_info().misses == 2
+    with patch("splink.internals.input_column.replace", wraps=replace) as spy:
+        again = InputColumn("person['key']", sqlglot_dialect_str="duckdb")
+        assert again.l_name_as_l == expected
+        spy.assert_not_called()
+    assert render.cache_info().hits == 2
+    assert column.r_name_as_r != expected
+    assert column.unquote().l_name_as_l != expected
+    assert column.l_name_as_l == expected
