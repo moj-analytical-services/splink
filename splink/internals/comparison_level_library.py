@@ -1053,7 +1053,7 @@ class PercentageDifferenceLevel(ComparisonLevelCreator):
         values is within a specified percentage threshold.
 
         The percentage difference is calculated as the absolute difference between the
-        two values divided by the greater of the two values.
+        two values divided by the greater of their absolute values.
 
         Args:
             col_name (str): Input column name.
@@ -1067,15 +1067,28 @@ class PercentageDifferenceLevel(ComparisonLevelCreator):
         self.percentage_threshold = percentage_threshold
 
     def create_sql(self, sql_dialect: SplinkDialect) -> str:
+        # The cast avoids integer division, and NULLIF avoids dividing by zero
+        # when both values are zero
+        sqlglot_base_dialect_sql = f"""
+            ABS(___col____l - ___col____r) / NULLIF(
+                CAST(
+                    CASE
+                        WHEN ABS(___col____r) > ABS(___col____l)
+                        THEN ABS(___col____r)
+                        ELSE ABS(___col____l)
+                    END
+                AS DOUBLE),
+            0) < {self.percentage_threshold}
+            """
+        translated = _translate_sql_string(
+            sqlglot_base_dialect_sql, sql_dialect.sqlglot_dialect
+        )
+
         self.col_expression.sql_dialect = sql_dialect
         col = self.col_expression
-        return (
-            f"(ABS({col.name_l} - {col.name_r}) / "
-            f"(CASE "
-            f"WHEN {col.name_r} > {col.name_l} THEN {col.name_r} "
-            f"ELSE {col.name_l} "
-            f"END)) < {self.percentage_threshold}"
-        )
+        translated = translated.replace("___col____l", col.name_l)
+        translated = translated.replace("___col____r", col.name_r)
+        return translated
 
     def create_label_for_charts(self) -> str:
         col = self.col_expression
